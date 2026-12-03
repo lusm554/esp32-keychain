@@ -9,36 +9,26 @@
 #include <WiFi.h>
 #endif
 
-#include "LilyFrames.h"
+#include "LilyAnimation.h"
 #include "LilyMenu.h"
-#include "LilyPalettes.h"
+#include "LilyState.h"
 #include "LilyWeb.h"
 
 #include <cstdio>
 #include <cstring>
 
 namespace {
-constexpr int screenSize = 240;
-constexpr int cellWidth = 5;
-constexpr int cellHeight = 6;
-constexpr int columns = lily_frames::columns;
-constexpr int rows = lily_frames::rows;
-constexpr int width = columns * cellWidth;
-constexpr int height = rows * cellHeight;
-constexpr int left = (screenSize - width) / 2;
-constexpr int top = (screenSize - height) / 2;
-constexpr uint32_t animationMs = lily_frames::count * 1000 / lily_frames::fps;
-constexpr uint32_t flowerPeriodMs = 10000;
-constexpr uint32_t wifiTimeoutMs = 120000;
-constexpr uint32_t confirmationMs = 700;
-static_assert(animationMs <= flowerPeriodMs);
+using lily_state::Event;
+using lily_state::Mode;
 
-enum class Mode { Flower, Wifi, WifiError };
 Mode mode = Mode::Flower;
+uint32_t modeEnteredAt = 0;
 int palette = 0;
-uint32_t wifiOpenedAt = 0;
-uint32_t confirmedAt = 0;
-bool selectionPending = false;
+
+Adafruit_ST7789 screen(-1, D0, D1);
+lily_animation::Player animation(screen);
+
+void dispatch(Event event);
 
 #ifndef ESP32_PREVIEW
 constexpr int bootPin = 0;
@@ -53,103 +43,6 @@ bool stableBoot = false;
 uint32_t bootChangedAt = 0;
 #endif
 
-// Masks for space, period, colon, plus, star, o, x, percent, hash and @.
-constexpr uint8_t glyphs[][5] = {
-    {0, 0, 0, 0, 0}, {0, 0, 0, 0, 2}, {0, 2, 0, 2, 0},
-    {0, 2, 7, 2, 0}, {0, 10, 4, 10, 0}, {0, 6, 9, 9, 6},
-    {0, 9, 6, 6, 9}, {9, 2, 4, 8, 9}, {5, 15, 5, 15, 5},
-    {6, 9, 11, 8, 7},
-};
-
-Adafruit_ST7789 screen(-1, D0, D1);
-uint16_t currentCells[rows][columns];
-uint16_t previousCells[rows][columns];
-uint16_t stripPixels[width * cellHeight];
-uint32_t started;
-int shown = -1;
-int decoded = -1;
-
-void decodeFrame(int frame) {
-  const int key = frame - frame % lily_frames::keyInterval;
-  const int first = decoded >= key && decoded <= frame ? decoded + 1 : key;
-  for (int i = first; i <= frame; ++i) {
-    int cellIndex = 0;
-    const auto end = lily_frames::offsets[i + 1];
-    for (auto run = lily_frames::offsets[i]; run < end; ++run) {
-      const uint16_t record = lily_frames::runs[run];
-      if (record & 0x8000) {
-        cellIndex += record & 0x7FFF;
-        continue;
-      }
-
-      const uint16_t cell = record & 0x03FF;
-      const int length = (record >> 10) + 1;
-      for (int j = 0; j < length; ++j, ++cellIndex) {
-        currentCells[cellIndex / columns][cellIndex % columns] = cell;
-      }
-    }
-  }
-  decoded = frame;
-}
-
-void drawStrip(int y, int first, int end) {
-  const int stripWidth = (end - first) * cellWidth;
-  for (int x = first; x < end; ++x) {
-    const uint16_t cell = currentCells[y][x];
-    const auto &glyph = glyphs[cell >> 6];
-    const uint16_t ink = lily_palettes::color(palette, cell & 63);
-    auto *pixel = stripPixels + (x - first) * cellWidth;
-    for (int row = 0; row < cellHeight; ++row, pixel += stripWidth) {
-      const uint8_t mask = row < 5 ? glyph[row] : 0;
-      for (int column = 0; column < cellWidth; ++column) {
-        pixel[column] = (mask & (8 >> column)) ? ink : ST77XX_BLACK;
-      }
-    }
-    previousCells[y][x] = cell;
-  }
-  const int xPixels = left + first * cellWidth;
-  const int yPixels = top + y * cellHeight;
-#ifdef ESP32_PREVIEW
-  screen.drawRGBBitmap(xPixels, yPixels, stripPixels, stripWidth, cellHeight);
-#else
-  screen.setAddrWindow(xPixels, yPixels, stripWidth, cellHeight);
-  screen.writePixels(stripPixels, stripWidth * cellHeight);
-#endif
-}
-
-void renderFrame(int frame) {
-  decodeFrame(frame);
-#ifdef ESP32_PREVIEW
-  preview::beginFrame();
-#else
-  screen.startWrite();
-#endif
-  for (int y = 0; y < rows; ++y) {
-    int x = 0;
-    while (x < columns) {
-      if (currentCells[y][x] == previousCells[y][x]) {
-        ++x;
-        continue;
-      }
-
-      const int first = x;
-      int last = x++;
-      // Bridge one unchanged cell to keep small writes together.
-      while (x < columns && x - last <= 2) {
-        if (currentCells[y][x] != previousCells[y][x]) {
-          last = x;
-        }
-        ++x;
-      }
-      drawStrip(y, first, last + 1);
-    }
-  }
-#ifdef ESP32_PREVIEW
-  preview::endFrame();
-#else
-  screen.endWrite();
-#endif
-}
 bool bootPressed() {
 #ifdef ESP32_PREVIEW
   return preview::bootPresses.exchange(0, std::memory_order_relaxed) % 2 != 0;
@@ -177,8 +70,11 @@ const char *palettePage() {
 }
 
 bool selectPalette(int choice) {
-  if (selectionPending) {
+  if (mode == Mode::Confirming) {
     return choice == palette;
+  }
+  if (mode != Mode::Wifi) {
+    return false;
   }
   if (choice != palette) {
 #ifdef ESP32_PREVIEW
@@ -190,8 +86,7 @@ bool selectPalette(int choice) {
     }
   }
   palette = choice;
-  confirmedAt = millis();
-  selectionPending = true;
+  dispatch(Event::PaletteSaved);
   return true;
 }
 
@@ -236,10 +131,11 @@ void showWifiInstructions() {
 
   if (mode == Mode::WifiError) {
 #ifdef ESP32_PREVIEW
-    text(screen, 64, "CHECK PORT 8080", primary);
+    text(screen, 64, "PORT 8080 UNAVAILABLE", primary);
 #else
     text(screen, 64, "COULD NOT START WI-FI", primary);
 #endif
+    text(screen, 86, "RETURNING TO FLOWER", muted);
   } else {
 #ifdef ESP32_PREVIEW
     text(screen, 63, "1  OPEN SAFARI ON MAC", muted);
@@ -273,67 +169,50 @@ void showWifiInstructions() {
 #endif
 }
 
-void startFlower() {
-  screen.fillScreen(ST77XX_BLACK);
-  std::memset(previousCells, 0, sizeof(previousCells));
-  shown = -1;
-  started = millis();
-  mode = Mode::Flower;
-  selectionPending = false;
-}
-
-void leaveWifi() {
+void stopWifi() {
 #ifdef ESP32_PREVIEW
   preview::http::stop();
 #else
   web.stop();
   WiFi.mode(WIFI_OFF);
 #endif
-  startFlower();
 }
 
-void toggleMode() {
-  if (mode == Mode::Flower) {
-    mode = startWifi() ? Mode::Wifi : Mode::WifiError;
-    showWifiInstructions();
-    wifiOpenedAt = millis();
-  } else {
-    leaveWifi();
+void dispatch(Event event) {
+  const Mode next = lily_state::nextMode(mode, event);
+  if (next == mode) {
+    return;
   }
+  mode = next;
+  switch (mode) {
+    case Mode::Flower:
+      stopWifi();
+      animation.restart();
+      break;
+    case Mode::Wifi:
+    case Mode::WifiError:
+      showWifiInstructions();
+      break;
+    case Mode::StartingWifi:
+    case Mode::Confirming:
+      break;
+  }
+  modeEnteredAt = millis();
 }
 
-void updateWifi() {
+void serveHttp() {
 #ifdef ESP32_PREVIEW
   preview::http::poll();
 #else
   web.handleClient();
 #endif
-  const uint32_t now = millis();
-  const bool finished = selectionPending ? now - confirmedAt >= confirmationMs
-                                         : now - wifiOpenedAt >= wifiTimeoutMs;
-  if (finished) {
-    leaveWifi();
-  }
-}
-
-void updateFlower() {
-  const uint32_t elapsed = static_cast<uint32_t>(millis()) - started;
-  if (elapsed >= flowerPeriodMs) {
-    started += elapsed / flowerPeriodMs * flowerPeriodMs;
-  }
-  const uint32_t time = elapsed % flowerPeriodMs;
-  const int frame = time < animationMs ? time * lily_frames::fps / 1000
-                                       : lily_frames::count - 1;
-  if (frame != shown) {
-    renderFrame(frame);
-    shown = frame;
-  }
 }
 }  // namespace
 
 void setup() {
-  screen.init(screenSize, screenSize, SPI_MODE3);
+  screen.init(lily_animation::screenSize, lily_animation::screenSize, SPI_MODE3);
   screen.setSPISpeed(10000000);
+  lily_timing::begin();
 #ifdef ESP32_PREVIEW
   palette = preview::loadPalette();
 #else
@@ -360,17 +239,30 @@ void setup() {
   if (palette < 0 || palette >= lily_web::paletteCount) {
     palette = 0;
   }
-  startFlower();
+  animation.restart();
 }
 
 void loop() {
   if (bootPressed()) {
-    toggleMode();
+    dispatch(Event::BootPressed);
   }
-  if (mode == Mode::Flower) {
-    updateFlower();
-  } else if (mode == Mode::Wifi) {
-    updateWifi();
+
+  switch (mode) {
+    case Mode::Flower:
+      animation.update(palette);
+      break;
+    case Mode::StartingWifi:
+      dispatch(startWifi() ? Event::WifiStarted : Event::WifiFailed);
+      break;
+    case Mode::Wifi:
+    case Mode::Confirming:
+      serveHttp();
+      break;
+    case Mode::WifiError:
+      break;
+  }
+  if (lily_state::timedOut(mode, modeEnteredAt, millis())) {
+    dispatch(Event::TimedOut);
   }
 #ifndef ESP32_PREVIEW
   delay(1);

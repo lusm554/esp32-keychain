@@ -1,0 +1,127 @@
+#include "../../firmware/Lily/Lily.ino"
+
+#include <cassert>
+#include <cstdio>
+
+namespace {
+int savedPalette = 2;
+bool failSave = false;
+bool failStart = false;
+bool listening = false;
+unsigned saveCount = 0;
+preview::http::Handler handler = nullptr;
+
+void pressBoot() {
+  preview::bootPresses.fetch_add(1, std::memory_order_relaxed);
+  loop();
+}
+
+void elapse(uint32_t timeoutMs) {
+  modeEnteredAt = static_cast<uint32_t>(millis()) - timeoutMs;
+  loop();
+}
+
+void expectFlower(int color) {
+  assert(mode == Mode::Flower);
+  assert(!listening && palette == color && savedPalette == color);
+  assert(preview::framebuffer.front() == ST77XX_BLACK);
+  assert(preview::framebuffer.back() == ST77XX_BLACK);
+}
+}  // namespace
+
+namespace preview {
+int loadPalette() {
+  return savedPalette;
+}
+
+bool savePalette(int value) {
+  ++saveCount;
+  if (failSave) {
+    return false;
+  }
+  savedPalette = value;
+  return true;
+}
+
+namespace http {
+bool start(Handler routeHandler) {
+  handler = routeHandler;
+  listening = !failStart;
+  return listening;
+}
+
+void stop() {
+  listening = false;
+}
+
+void poll() {
+  assert(listening);
+}
+
+const char *lanAddress() {
+  return "";
+}
+}  // namespace http
+}  // namespace preview
+
+int main() {
+  using namespace lily_state;
+  constexpr uint32_t nearWrap = UINT32_MAX - 100;
+  static_assert(!timedOut(Mode::Flower, nearWrap, nearWrap + wifiTimeoutMs));
+  static_assert(!timedOut(Mode::Wifi, nearWrap, nearWrap + wifiTimeoutMs - 1));
+  static_assert(timedOut(Mode::Wifi, nearWrap, nearWrap + wifiTimeoutMs));
+
+  setup();
+  expectFlower(2);
+
+  pressBoot();
+  assert(mode == Mode::Wifi && listening);
+  const auto instructions = preview::framebuffer;
+  assert(handler("GET", "/").status == 200);
+  assert(handler("POST", "/palette/9").status == 404);
+  assert(handler("GET", "/palette/1").status == 404);
+  pressBoot();
+  expectFlower(2);
+  assert(saveCount == 0);
+
+  pressBoot();
+  elapse(wifiTimeoutMs);
+  expectFlower(2);
+
+  failStart = true;
+  pressBoot();
+  assert(mode == Mode::WifiError && !listening);
+  assert(preview::framebuffer != instructions);
+  constexpr uint32_t errorStart = UINT32_MAX - 100;
+  assert(!timedOut(mode, errorStart, errorStart + wifiErrorMs - 1));
+  assert(timedOut(mode, errorStart, errorStart + wifiErrorMs));
+  elapse(wifiErrorMs);
+  expectFlower(2);
+
+  pressBoot();
+  assert(mode == Mode::WifiError);
+  pressBoot();
+  expectFlower(2);
+  failStart = false;
+
+  pressBoot();
+  failSave = true;
+  assert(handler("POST", "/palette/1").status == 500);
+  assert(mode == Mode::Wifi && palette == 2 && listening);
+  failSave = false;
+  assert(handler("POST", "/palette/1").status == 200);
+  assert(mode == Mode::Confirming && listening && savedPalette == 1);
+  assert(handler("POST", "/palette/1").status == 200);
+  assert(handler("POST", "/palette/0").status == 500);
+  assert(saveCount == 2);
+  elapse(confirmationMs);
+  expectFlower(1);
+
+  pressBoot();
+  assert(handler("POST", "/palette/1").status == 200);
+  assert(mode == Mode::Confirming && saveCount == 2);
+  pressBoot();
+  expectFlower(1);
+
+  std::puts("Lily preview: cancellation, timeout, Wi-Fi failure, retry and palette persistence passed.");
+}
