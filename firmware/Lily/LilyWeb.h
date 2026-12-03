@@ -19,7 +19,8 @@ form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.4rem,
 button{appearance:none;min-width:0;padding:.6rem .24rem .7rem;border:1px solid #625466;
 border-radius:.95rem;background:#231e27;color:inherit;font:inherit;font-size:clamp(.75rem,3.2vw,1rem);
 cursor:pointer;transition:border-color .15s,background .15s}
-button:hover,button:focus-visible{background:#332735;border-color:#ffcadd}
+button:disabled{cursor:default}
+button:not(:disabled):hover,button:focus-visible{background:#332735;border-color:#ffcadd}
 button:focus-visible{outline:2px solid #ffcadd;outline-offset:3px}
 .swatch{display:block;border-radius:.58rem;aspect-ratio:1.36;margin:0 .2rem .55rem;
 background:linear-gradient(137deg,var(--a),var(--b) 54%,var(--c))}
@@ -35,8 +36,42 @@ p{margin:1rem 0 0;color:#d0c0d0;font-size:.88rem}
 <button formaction="/palette/1"><span class="swatch" style="--a:#553980;--b:#ae83db;--c:#efdbff"></span>Лавандовая</button>
 <button formaction="/palette/2"><span class="swatch" style="--a:#9b3732;--b:#f19550;--c:#ffedab"></span>Янтарная</button>
 </form>
-<p>Выбранная расцветка запомнится.</p>
-</main></body></html>)HTML";
+<p role="status">Выбранная расцветка запомнится.</p>
+</main>
+<script>
+const menu = document.querySelector("main");
+const buttons = Array.from(menu.querySelectorAll("button"));
+const feedback = menu.querySelector('[role="status"]');
+
+for (const [index, button] of buttons.entries()) {
+  button.addEventListener("click", async event => {
+    event.preventDefault();
+    buttons.forEach(option => { option.disabled = true; });
+    feedback.textContent = "Сохраняем расцветку…";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+
+    try {
+      const response = await fetch(button.getAttribute("formaction"), {
+        method: "POST",
+        signal: controller.signal
+      });
+      if (response.ok) {
+        menu.dataset.current = String(index);
+        feedback.textContent = "Расцветка сохранена. Для нового выбора включи Wi-Fi и обнови страницу.";
+        return;
+      }
+      feedback.textContent = "Не удалось сохранить расцветку. Попробуй ещё раз.";
+    } catch {
+      feedback.textContent = "Нет ответа от брелока. Проверь подключение к Wi-Fi.";
+    } finally {
+      clearTimeout(timeout);
+    }
+    buttons.forEach(option => { option.disabled = false; });
+  });
+}
+</script>
+</body></html>)HTML";
 
 constexpr char saved[] = R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Расцветка сохранена</title>

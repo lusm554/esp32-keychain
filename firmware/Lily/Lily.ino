@@ -62,7 +62,7 @@ bool bootPressed() {
 }
 
 const char *palettePage() {
-  constexpr char attribute[] = "data-current=\"";
+  constexpr char attribute[] = "<main data-current=\"";
   if (auto *current = std::strstr(lily_web::page, attribute)) {
     current[sizeof(attribute) - 1] = '0' + palette;
   }

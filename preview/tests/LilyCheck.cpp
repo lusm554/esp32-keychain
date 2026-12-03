@@ -77,7 +77,9 @@ int main() {
   pressBoot();
   assert(mode == Mode::Wifi && listening);
   const auto instructions = preview::framebuffer;
-  assert(handler("GET", "/").status == 200);
+  const auto page = handler("GET", "/");
+  assert(page.status == 200);
+  assert(std::strstr(page.body, "<main data-current=\"2\"") != nullptr);
   assert(handler("POST", "/palette/9").status == 404);
   assert(handler("GET", "/palette/1").status == 404);
   pressBoot();
