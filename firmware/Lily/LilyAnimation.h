@@ -24,7 +24,12 @@ constexpr int left = (screenSize - width) / 2;
 constexpr int top = (screenSize - height) / 2;
 constexpr uint32_t animationMs = lily_frames::count * 1000 / lily_frames::fps;
 constexpr uint32_t flowerPeriodMs = 10000;
+// Match the bloom and fade in the generated animation.
+constexpr uint32_t visiblePetalsMs = 2200;
+constexpr uint32_t openBouquetMs = 4300;
+constexpr uint32_t fadeMs = 6650;
 static_assert(animationMs <= flowerPeriodMs);
+static_assert(visiblePetalsMs < openBouquetMs && openBouquetMs < fadeMs && fadeMs < animationMs);
 
 // Masks for space, period, colon, plus, star, o, x, percent, hash and @.
 constexpr uint8_t glyphs[][5] = {
@@ -45,6 +50,14 @@ class Player {
     started = millis();
   }
 
+  void showPalette() {
+    const auto now = static_cast<uint32_t>(millis());
+    const uint32_t time = (now - started) % flowerPeriodMs;
+    if (shown < 0 || time < visiblePetalsMs || time >= fadeMs) {
+      started = now - openBouquetMs;
+    }
+  }
+
   void update(int palette) {
     const uint32_t elapsed = static_cast<uint32_t>(millis()) - started;
     if (elapsed >= flowerPeriodMs) {
@@ -53,10 +66,11 @@ class Player {
     const uint32_t time = elapsed % flowerPeriodMs;
     const int frame = time < animationMs ? time * lily_frames::fps / 1000
                                          : lily_frames::count - 1;
-    if (frame != shown) {
+    if (frame != shown || palette != shownPalette) {
       const int skipped = frame > shown ? frame - shown - 1 : 0;
       renderFrame(frame, palette, skipped);
       shown = frame;
+      shownPalette = palette;
     }
   }
 
@@ -67,6 +81,7 @@ class Player {
   uint16_t stripPixels[width * cellHeight]{};
   uint32_t started = 0;
   int shown = -1;
+  int shownPalette = 0;
   int decoded = -1;
 
   void decodeFrame(int frame) {
@@ -129,10 +144,16 @@ class Player {
     screen.startWrite();
     timing.endSpi();
 #endif
+    const bool paletteChanged = palette != shownPalette;
     for (int y = 0; y < rows; ++y) {
+      const auto changed = [&](int x) {
+        const uint16_t cell = currentCells[y][x];
+        return cell != previousCells[y][x] ||
+               (paletteChanged && (cell & 63) >= lily_palettes::firstPetal);
+      };
       int x = 0;
       while (x < columns) {
-        if (currentCells[y][x] == previousCells[y][x]) {
+        if (!changed(x)) {
           ++x;
           continue;
         }
@@ -141,7 +162,7 @@ class Player {
         int last = x++;
         // Bridge one unchanged cell to keep small writes together.
         while (x < columns && x - last <= 2) {
-          if (currentCells[y][x] != previousCells[y][x]) {
+          if (changed(x)) {
             last = x;
           }
           ++x;

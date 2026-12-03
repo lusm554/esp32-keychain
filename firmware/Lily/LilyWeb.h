@@ -43,20 +43,32 @@ p{margin:1rem 0 0;color:#d0c0d0;font-size:.88rem}
 const menu = document.querySelector("main");
 const buttons = Array.from(menu.querySelectorAll("button"));
 const feedback = menu.querySelector('[role="status"]');
+let saving = false;
+let selectionRevision = 0;
 
 function heartbeat() {
+  if (saving) return;
+  const revision = selectionRevision;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1800);
   fetch("/presence", {method: "POST", signal: controller.signal})
+    .then(response => response.ok ? response.text() : "")
+    .then(color => {
+      if (!saving && revision === selectionRevision && /^[0-2]$/.test(color)) {
+        menu.dataset.current = color;
+      }
+    })
     .catch(() => {})
     .finally(() => clearTimeout(timeout));
 }
 heartbeat();
-const presenceTimer = setInterval(heartbeat, 2000);
+setInterval(heartbeat, 2000);
 
 for (const [index, button] of buttons.entries()) {
   button.addEventListener("click", async event => {
     event.preventDefault();
+    saving = true;
+    ++selectionRevision;
     buttons.forEach(option => { option.disabled = true; });
     feedback.textContent = "Сохраняем расцветку…";
     const controller = new AbortController();
@@ -68,9 +80,8 @@ for (const [index, button] of buttons.entries()) {
         signal: controller.signal
       });
       if (response.ok) {
-        clearInterval(presenceTimer);
         menu.dataset.current = String(index);
-        feedback.textContent = "Расцветка сохранена. Для нового выбора включи Wi-Fi и обнови страницу.";
+        feedback.textContent = "Расцветка применена и сохранена.";
         return;
       }
       feedback.textContent = "Не удалось сохранить расцветку. Попробуй ещё раз.";
@@ -78,8 +89,9 @@ for (const [index, button] of buttons.entries()) {
       feedback.textContent = "Нет ответа от брелока. Проверь подключение к Wi-Fi.";
     } finally {
       clearTimeout(timeout);
+      saving = false;
+      buttons.forEach(option => { option.disabled = false; });
     }
-    buttons.forEach(option => { option.disabled = false; });
   });
 }
 </script>
@@ -89,7 +101,7 @@ constexpr char saved[] = R"HTML(<!doctype html><html lang="ru"><meta charset="ut
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Расцветка сохранена</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;
 background:#141218;color:#f8edf7;font:1rem system-ui}main{padding:1rem}p{color:#d0c0d0}</style>
-<main><h1>Расцветка сохранена</h1><p>Букет появится на экране брелока.</p></main></html>)HTML";
+<main><h1>Расцветка сохранена</h1><p>Букет уже на экране брелока.</p><a href="/">Выбрать другую</a></main></html>)HTML";
 
 constexpr char saveFailed[] = "Could not save the palette. Please try again.";
 }  // namespace lily_web

@@ -24,6 +24,8 @@ using lily_state::Mode;
 
 Mode mode = Mode::Flower;
 uint32_t modeEnteredAt = 0;
+uint32_t wifiAttemptedAt = 0;
+bool wifiReady = false;
 int palette = 0;
 lily_presence::Devices devices;
 int shownDevices = 0;
@@ -73,12 +75,7 @@ const char *palettePage() {
 }
 
 bool selectPalette(int choice) {
-  if (mode == Mode::Confirming) {
-    return choice == palette;
-  }
-  if (mode != Mode::Wifi) {
-    return false;
-  }
+  const bool showPalette = palette != choice || mode != Mode::Flower;
   if (choice != palette) {
 #ifdef ESP32_PREVIEW
     if (!preview::savePalette(choice)) {
@@ -89,8 +86,17 @@ bool selectPalette(int choice) {
     }
   }
   palette = choice;
-  dispatch(Event::PaletteSaved);
+  if (showPalette) {
+    dispatch(Event::PaletteSelected);
+    animation.showPalette();
+  }
   return true;
+}
+
+const char *activePalette() {
+  static constexpr const char *colors[] = {"0", "1", "2"};
+  static_assert(sizeof(colors) / sizeof(colors[0]) == lily_web::paletteCount);
+  return colors[palette];
 }
 
 #ifdef ESP32_PREVIEW
@@ -102,7 +108,7 @@ preview::http::Response route(std::string_view method, std::string_view target,
   if (method == "POST") {
     if (target == lily_web::presencePath) {
       devices.heartbeat(clientAddress, millis());
-      return {200, ""};
+      return {200, activePalette()};
     }
     for (int i = 0; i < lily_web::paletteCount; ++i) {
       if (target == lily_web::paths[i]) {
@@ -144,7 +150,7 @@ void showWifiInstructions() {
   preview::beginFrame();
 #endif
   screen.fillScreen(background);
-  text(screen, 17, mode == Mode::Wifi ? "WI-FI" : "WI-FI ERROR", accent, 2);
+  text(screen, 17, mode == Mode::ConnectionInfo ? "WI-FI" : "WI-FI ERROR", accent, 2);
   screen.fillRect(margin, 42, size - margin * 2, 1, muted);
 
   if (mode == Mode::WifiError) {
@@ -191,34 +197,27 @@ void showWifiInstructions() {
 #endif
 }
 
-void stopWifi() {
-#ifdef ESP32_PREVIEW
-  preview::http::stop();
-#else
-  web.stop();
-  WiFi.mode(WIFI_OFF);
-#endif
+void tryWifi() {
+  wifiReady = startWifi();
+  wifiAttemptedAt = millis();
 }
 
 void dispatch(Event event) {
-  const Mode next = lily_state::nextMode(mode, event);
+  const Mode next = lily_state::nextMode(mode, event, wifiReady);
   if (next == mode) {
     return;
   }
   mode = next;
   switch (mode) {
     case Mode::Flower:
-      stopWifi();
-      devices = {};
-      shownDevices = 0;
       animation.restart();
       break;
-    case Mode::Wifi:
-    case Mode::WifiError:
+    case Mode::ConnectionInfo:
+      shownDevices = devices.count(millis());
       showWifiInstructions();
       break;
-    case Mode::StartingWifi:
-    case Mode::Confirming:
+    case Mode::WifiError:
+      showWifiInstructions();
       break;
   }
   modeEnteredAt = millis();
@@ -246,7 +245,8 @@ void setup() {
   palette = preferencesOpen ? preferences.getUChar("palette", 0) : 0;
   web.on(lily_web::presencePath, HTTP_POST, [] {
     devices.heartbeat(static_cast<uint32_t>(web.client().remoteIP()), millis());
-    web.send(200, "text/plain", "");
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(200, "text/plain", activePalette());
   });
   web.on("/", HTTP_GET, [] {
     web.sendHeader("Cache-Control", "no-store");
@@ -267,7 +267,12 @@ void setup() {
   if (palette < 0 || palette >= lily_web::paletteCount) {
     palette = 0;
   }
-  animation.restart();
+  tryWifi();
+  if (wifiReady) {
+    animation.restart();
+  } else {
+    dispatch(Event::WifiFailed);
+  }
 }
 
 void loop() {
@@ -275,22 +280,17 @@ void loop() {
     dispatch(Event::BootPressed);
   }
 
-  switch (mode) {
-    case Mode::Flower:
-      animation.update(palette);
-      break;
-    case Mode::StartingWifi:
-      dispatch(startWifi() ? Event::WifiStarted : Event::WifiFailed);
-      break;
-    case Mode::Wifi:
-    case Mode::Confirming:
-      serveHttp();
-      break;
-    case Mode::WifiError:
-      break;
+  if (!wifiReady && static_cast<uint32_t>(millis()) - wifiAttemptedAt >= lily_state::wifiRetryMs) {
+    tryWifi();
   }
+  if (wifiReady) {
+    serveHttp();
+  }
+
   const uint32_t now = millis();
-  if (mode == Mode::Wifi) {
+  if (mode == Mode::Flower) {
+    animation.update(palette);
+  } else if (mode == Mode::ConnectionInfo) {
     const int online = devices.count(now);
     if (online != shownDevices) {
       drawDeviceCount(online);
