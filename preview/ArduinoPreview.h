@@ -15,6 +15,35 @@ inline Pixels framebuffer{};
 inline std::mutex framebufferMutex;
 inline uint64_t revision = 0;
 inline bool spiDelayEnabled = false;
+inline void (*frameReady)() = nullptr;
+
+// Sketch-thread state for a batch of SPI writes that produces one frame.
+inline Pixels pendingFrame{};
+inline bool frameOpen = false;
+inline std::chrono::duration<double> pendingTransfer{};
+
+inline void beginFrame() {
+  const std::lock_guard lock(framebufferMutex);
+  pendingFrame = framebuffer;
+  pendingTransfer = {};
+  frameOpen = true;
+}
+
+inline void endFrame() {
+  if (pendingTransfer.count() > 0) {
+    std::this_thread::sleep_for(pendingTransfer);
+  }
+  {
+    const std::lock_guard lock(framebufferMutex);
+    framebuffer = pendingFrame;
+    ++revision;
+  }
+  frameOpen = false;
+  if (frameReady) {
+    frameReady();
+  }
+}
+
 
 inline bool copyFrame(Pixels &destination, uint64_t &shownRevision) {
   const std::lock_guard lock(framebufferMutex);
@@ -74,13 +103,12 @@ public:
     if (left >= right || top >= bottom) {
       return;
     }
-    waitForPixels((right - left) * (bottom - top));
-    const std::lock_guard lock(preview::framebufferMutex);
-    for (int row = top; row < bottom; ++row) {
-      auto start = preview::framebuffer.begin() + row * width();
-      std::fill(start + left, start + right, color);
-    }
-    ++preview::revision;
+    writeWindow((right - left) * (bottom - top), [&](preview::Pixels &target) {
+      for (int row = top; row < bottom; ++row) {
+        auto start = target.begin() + row * width();
+        std::fill(start + left, start + right, color);
+      }
+    });
   }
 
   void drawRGBBitmap(int x, int y, const uint16_t *pixels, int w, int h) {
@@ -91,14 +119,13 @@ public:
     if (left >= right || top >= bottom) {
       return;
     }
-    waitForPixels((right - left) * (bottom - top));
-    const std::lock_guard lock(preview::framebufferMutex);
-    for (int row = top; row < bottom; ++row) {
-      const auto *source = pixels + (row - y) * w + (left - x);
-      auto destination = preview::framebuffer.begin() + row * width() + left;
-      std::copy_n(source, right - left, destination);
-    }
-    ++preview::revision;
+    writeWindow((right - left) * (bottom - top), [&](preview::Pixels &target) {
+      for (int row = top; row < bottom; ++row) {
+        const auto *source = pixels + (row - y) * w + (left - x);
+        auto destination = target.begin() + row * width() + left;
+        std::copy_n(source, right - left, destination);
+      }
+    });
   }
 
 private:
@@ -106,10 +133,22 @@ private:
   static constexpr uint32_t defaultSPIFrequency = 32000000;
   uint32_t spiFrequency = defaultSPIFrequency;
 
-  void waitForPixels(int count) const {
-    if (preview::spiDelayEnabled) {
-      const auto transferTime = std::chrono::duration<double>(count * 16.0 / spiFrequency);
-      std::this_thread::sleep_for(transferTime);
+  template <typename Write>
+  void writeWindow(int pixelCount, Write write) const {
+    if (preview::frameOpen) {
+      if (preview::spiDelayEnabled) {
+        // CASET and RASET use five bytes each, then RAMWR uses one byte.
+        preview::pendingTransfer +=
+            std::chrono::duration<double>((pixelCount * 16.0 + 88) / spiFrequency);
+      }
+      write(preview::pendingFrame);
+      return;
     }
+    if (preview::spiDelayEnabled) {
+      std::this_thread::sleep_for(std::chrono::duration<double>(pixelCount * 16.0 / spiFrequency));
+    }
+    const std::lock_guard lock(preview::framebufferMutex);
+    write(preview::framebuffer);
+    ++preview::revision;
   }
 };

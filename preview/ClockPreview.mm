@@ -93,6 +93,13 @@ int main() {
     [window makeKeyAndOrderFront:nil];
     [app activate];
 
+    static dispatch_source_t readySource;
+    readySource = dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0,
+                                         dispatch_get_main_queue());
+    dispatch_source_set_event_handler(readySource, ^{ [view refreshFrame]; });
+    dispatch_activate(readySource);
+    preview::frameReady = [] { dispatch_source_merge_data(readySource, 1); };
+
     // Run the sketch separately so delay() does not block the window.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       setup();
