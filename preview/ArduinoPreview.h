@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -15,6 +16,7 @@ inline Pixels framebuffer{};
 inline std::mutex framebufferMutex;
 inline uint64_t revision = 0;
 inline bool spiDelayEnabled = false;
+inline std::atomic_uint bootPresses{0};
 inline void (*frameReady)() = nullptr;
 
 // Sketch-thread state for a batch of SPI writes that produces one frame.

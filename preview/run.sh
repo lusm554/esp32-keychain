@@ -41,7 +41,7 @@ PLIST
 xcrun clang++ -std=c++17 -DESP32_PREVIEW -I "$preview_dir" \
   -x c++ -c "$sketch" -o "$build_dir/sketch.o"
 xcrun clang++ -std=c++17 -fobjc-arc -framework Cocoa \
-  "$preview_dir/ClockPreview.mm" "$build_dir/sketch.o" -o "$app/Contents/MacOS/ESP32Preview"
+  "$preview_dir/ClockPreview.mm" "$preview_dir/PreviewHttp.cpp" "$build_dir/sketch.o" -o "$app/Contents/MacOS/ESP32Preview"
 if [ "$spi_delay" = true ]; then
   open -n -W "$app" --args --spi-delay
 else

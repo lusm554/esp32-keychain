@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #include "ArduinoPreview.h"
 
 void setup();
@@ -31,6 +32,24 @@ void loop();
     std::fill_n(_bitmap.bitmapData, preview::size * preview::size * 3, 0);
   }
   return self;
+}
+
+- (BOOL)acceptsFirstResponder {
+  return YES;
+}
+
+- (void)keyDown:(NSEvent *)event {
+  const auto modifiers = NSEventModifierFlagCommand | NSEventModifierFlagControl |
+                         NSEventModifierFlagOption;
+  if (!(event.modifierFlags & modifiers) &&
+      (event.keyCode == kVK_ANSI_B ||
+       [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"b"])) {
+    if (!event.isARepeat) {
+      preview::bootPresses.fetch_add(1, std::memory_order_relaxed);
+    }
+    return;
+  }
+  [super keyDown:event];
 }
 
 - (void)refreshFrame {
@@ -89,6 +108,7 @@ int main() {
     window.title = preview::spiDelayEnabled ? @"ESP32 Preview · SPI" : @"ESP32 Preview";
     PreviewView *view = [[PreviewView alloc] initWithFrame:frame];
     window.contentView = view;
+    [window makeFirstResponder:view];
     [window center];
     [window makeKeyAndOrderFront:nil];
     [app activate];
