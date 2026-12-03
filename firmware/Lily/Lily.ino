@@ -1,14 +1,18 @@
 #ifdef ESP32_PREVIEW
 #include "ArduinoPreview.h"
 #include "PreviewHttp.h"
+#include "PreviewPreferences.h"
 #else
 #include <Adafruit_ST7789.h>
+#include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #endif
 
 #include "LilyFrames.h"
 #include "LilyMenu.h"
+#include "LilyPalettes.h"
+#include "LilyWeb.h"
 
 #include <cstdio>
 #include <cstring>
@@ -25,10 +29,16 @@ constexpr int left = (screenSize - width) / 2;
 constexpr int top = (screenSize - height) / 2;
 constexpr uint32_t animationMs = lily_frames::count * 1000 / lily_frames::fps;
 constexpr uint32_t flowerPeriodMs = 10000;
+constexpr uint32_t wifiTimeoutMs = 120000;
+constexpr uint32_t confirmationMs = 700;
 static_assert(animationMs <= flowerPeriodMs);
 
 enum class Mode { Flower, Wifi, WifiError };
 Mode mode = Mode::Flower;
+int palette = 0;
+uint32_t wifiOpenedAt = 0;
+uint32_t confirmedAt = 0;
+bool selectionPending = false;
 
 #ifndef ESP32_PREVIEW
 constexpr int bootPin = 0;
@@ -36,6 +46,8 @@ constexpr uint32_t debounceMs = 35;
 constexpr char wifiName[] = "FLOWER-KEYCHAIN";
 constexpr char wifiPassword[] = "LILY-240";
 WebServer web(80);
+Preferences preferences;
+bool preferencesOpen;
 bool lastBootReading = false;
 bool stableBoot = false;
 uint32_t bootChangedAt = 0;
@@ -85,7 +97,7 @@ void drawStrip(int y, int first, int end) {
   for (int x = first; x < end; ++x) {
     const uint16_t cell = currentCells[y][x];
     const auto &glyph = glyphs[cell >> 6];
-    const uint16_t ink = lily_frames::palette[cell & 63];
+    const uint16_t ink = lily_palettes::color(palette, cell & 63);
     auto *pixel = stripPixels + (x - first) * cellWidth;
     for (int row = 0; row < cellHeight; ++row, pixel += stripWidth) {
       const uint8_t mask = row < 5 ? glyph[row] : 0;
@@ -156,9 +168,53 @@ bool bootPressed() {
 #endif
 }
 
+const char *palettePage() {
+  constexpr char attribute[] = "data-current=\"";
+  if (auto *current = std::strstr(lily_web::page, attribute)) {
+    current[sizeof(attribute) - 1] = '0' + palette;
+  }
+  return lily_web::page;
+}
+
+bool selectPalette(int choice) {
+  if (selectionPending) {
+    return choice == palette;
+  }
+  if (choice != palette) {
+#ifdef ESP32_PREVIEW
+    if (!preview::savePalette(choice)) {
+#else
+    if (!preferencesOpen || preferences.putUChar("palette", choice) != 1) {
+#endif
+      return false;
+    }
+  }
+  palette = choice;
+  confirmedAt = millis();
+  selectionPending = true;
+  return true;
+}
+
+#ifdef ESP32_PREVIEW
+preview::http::Response route(std::string_view method, std::string_view target) {
+  if (method == "GET" && target == "/") {
+    return {200, palettePage()};
+  }
+  if (method == "POST") {
+    for (int i = 0; i < lily_web::paletteCount; ++i) {
+      if (target == lily_web::paths[i]) {
+        return selectPalette(i) ? preview::http::Response{200, lily_web::saved}
+                                : preview::http::Response{500, lily_web::saveFailed};
+      }
+    }
+  }
+  return {404, "Not found"};
+}
+#endif
+
 bool startWifi() {
 #ifdef ESP32_PREVIEW
-  return preview::http::start();
+  return preview::http::start(route);
 #else
   if (!WiFi.softAP(wifiName, wifiPassword)) {
     WiFi.mode(WIFI_OFF);
@@ -223,14 +279,10 @@ void startFlower() {
   shown = -1;
   started = millis();
   mode = Mode::Flower;
+  selectionPending = false;
 }
 
-void toggleMode() {
-  if (mode == Mode::Flower) {
-    mode = startWifi() ? Mode::Wifi : Mode::WifiError;
-    showWifiInstructions();
-    return;
-  }
+void leaveWifi() {
 #ifdef ESP32_PREVIEW
   preview::http::stop();
 #else
@@ -238,6 +290,30 @@ void toggleMode() {
   WiFi.mode(WIFI_OFF);
 #endif
   startFlower();
+}
+
+void toggleMode() {
+  if (mode == Mode::Flower) {
+    mode = startWifi() ? Mode::Wifi : Mode::WifiError;
+    showWifiInstructions();
+    wifiOpenedAt = millis();
+  } else {
+    leaveWifi();
+  }
+}
+
+void updateWifi() {
+#ifdef ESP32_PREVIEW
+  preview::http::poll();
+#else
+  web.handleClient();
+#endif
+  const uint32_t now = millis();
+  const bool finished = selectionPending ? now - confirmedAt >= confirmationMs
+                                         : now - wifiOpenedAt >= wifiTimeoutMs;
+  if (finished) {
+    leaveWifi();
+  }
 }
 
 void updateFlower() {
@@ -258,14 +334,32 @@ void updateFlower() {
 void setup() {
   screen.init(screenSize, screenSize, SPI_MODE3);
   screen.setSPISpeed(10000000);
-#ifndef ESP32_PREVIEW
+#ifdef ESP32_PREVIEW
+  palette = preview::loadPalette();
+#else
   pinMode(bootPin, INPUT_PULLUP);
   WiFi.mode(WIFI_OFF);
+  preferencesOpen = preferences.begin("lily", false);
+  palette = preferencesOpen ? preferences.getUChar("palette", 0) : 0;
   web.on("/", HTTP_GET, [] {
     web.sendHeader("Cache-Control", "no-store");
-    web.send(200, "text/plain; charset=utf-8", "hello world");
+    web.send(200, "text/html; charset=utf-8", palettePage());
   });
+  for (int i = 0; i < lily_web::paletteCount; ++i) {
+    web.on(lily_web::paths[i], HTTP_POST, [i] {
+      const bool saved = selectPalette(i);
+      web.sendHeader("Cache-Control", "no-store");
+      if (saved) {
+        web.send(200, "text/html; charset=utf-8", lily_web::saved);
+      } else {
+        web.send(500, "text/plain; charset=utf-8", lily_web::saveFailed);
+      }
+    });
+  }
 #endif
+  if (palette < 0 || palette >= lily_web::paletteCount) {
+    palette = 0;
+  }
   startFlower();
 }
 
@@ -276,11 +370,7 @@ void loop() {
   if (mode == Mode::Flower) {
     updateFlower();
   } else if (mode == Mode::Wifi) {
-#ifdef ESP32_PREVIEW
-    preview::http::poll();
-#else
-    web.handleClient();
-#endif
+    updateWifi();
   }
 #ifndef ESP32_PREVIEW
   delay(1);

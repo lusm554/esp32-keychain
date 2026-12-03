@@ -1,9 +1,17 @@
 #pragma once
 
+#include <string_view>
+
 namespace preview::http {
 inline constexpr int port = 8080;
 
-bool start();
+struct Response {
+  int status;
+  const char *body;
+};
+using Handler = Response (*)(std::string_view method, std::string_view target);
+
+bool start(Handler handler);
 void stop();
 void poll();
 const char *lanAddress();

@@ -9,6 +9,9 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <string>
 #include <string_view>
 
 namespace preview::http {
@@ -20,14 +23,36 @@ int client = -1;
 Clock::time_point acceptedAt;
 char request[8192];
 size_t received;
+Handler route;
+std::string responseStorage;
 std::string_view response;
 char address[INET_ADDRSTRLEN];
 
-constexpr std::string_view greeting =
-    "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
-    "Content-Length: 11\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nhello world";
-constexpr std::string_view notFound =
-    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+void respond(std::string_view requestLine) {
+  const size_t methodEnd = requestLine.find(' ');
+  const size_t versionStart = requestLine.rfind(' ');
+  Response result{400, "Bad request"};
+  if (methodEnd != std::string_view::npos && versionStart > methodEnd + 1 &&
+      requestLine.substr(versionStart + 1, 7) == "HTTP/1.") {
+    result = route(requestLine.substr(0, methodEnd),
+                   requestLine.substr(methodEnd + 1, versionStart - methodEnd - 1));
+  }
+  const char *reason = "OK";
+  switch (result.status) {
+    case 400: reason = "Bad Request"; break;
+    case 404: reason = "Not Found"; break;
+    case 500: reason = "Internal Server Error"; break;
+  }
+  char header[256];
+  std::snprintf(header, sizeof(header),
+                "HTTP/1.1 %d %s\r\nContent-Type: %s; charset=utf-8\r\n"
+                "Content-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                result.status, reason, result.status == 200 ? "text/html" : "text/plain",
+                std::strlen(result.body));
+  responseStorage = header;
+  responseStorage += result.body;
+  response = responseStorage;
+}
 
 void closeSocket(int &socket) {
   if (socket >= 0) {
@@ -41,7 +66,8 @@ bool canRetry() {
 }
 }  // namespace
 
-bool start() {
+bool start(Handler handler) {
+  route = handler;
   if (listener >= 0) {
     return true;
   }
@@ -109,7 +135,7 @@ void poll() {
       }
       return;
     }
-    response = header.substr(0, 6) == "GET / " ? greeting : notFound;
+    respond(header.substr(0, header.find("\r\n")));
   }
   const auto sent = send(client, response.data(), response.size(), 0);
   if (sent > 0) {
