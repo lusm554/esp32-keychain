@@ -39,10 +39,12 @@ constexpr uint16_t accent = 0xA7F2;
 constexpr uint16_t muted = 0x94AB;
 
 template <typename Display>
-void text(Display &display, int y, const char *label, uint16_t color, int scale = 1) {
+void text(Display &display, int y, const char *label, uint16_t color, int scale = 1,
+          int left = margin, uint16_t backdrop = background) {
   static uint16_t pixels[(size - margin * 2) * 14];
   const int width = static_cast<int>(std::strlen(label)) * 6 * scale;
-  if (scale < 1 || scale > 2 || width < 1 || width > size - margin * 2) {
+  if (scale < 1 || scale > 2 || width < 1 || width > size - margin * 2 ||
+      left < 0 || left + width > size) {
     return;
   }
   for (int row = 0; row < 7 * scale; ++row) {
@@ -53,9 +55,9 @@ void text(Display &display, int y, const char *label, uint16_t color, int scale 
       }
       const char *match = std::strchr(characters, letter);
       const uint8_t mask = match ? font[match - characters][row / scale] : 0;
-      pixels[row * width + x] = (mask & (16 >> (x / scale % 6))) ? color : background;
+      pixels[row * width + x] = (mask & (16 >> (x / scale % 6))) ? color : backdrop;
     }
   }
-  display.drawRGBBitmap(margin, y, pixels, width, 7 * scale);
+  display.drawRGBBitmap(left, y, pixels, width, 7 * scale);
 }
 }  // namespace lily_menu

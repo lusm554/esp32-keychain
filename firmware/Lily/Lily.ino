@@ -11,6 +11,7 @@
 
 #include "LilyAnimation.h"
 #include "LilyMenu.h"
+#include "LilyPresence.h"
 #include "LilyState.h"
 #include "LilyWeb.h"
 
@@ -24,6 +25,8 @@ using lily_state::Mode;
 Mode mode = Mode::Flower;
 uint32_t modeEnteredAt = 0;
 int palette = 0;
+lily_presence::Devices devices;
+int shownDevices = 0;
 
 Adafruit_ST7789 screen(-1, D0, D1);
 lily_animation::Player animation(screen);
@@ -91,11 +94,16 @@ bool selectPalette(int choice) {
 }
 
 #ifdef ESP32_PREVIEW
-preview::http::Response route(std::string_view method, std::string_view target) {
+preview::http::Response route(std::string_view method, std::string_view target,
+                              uint32_t clientAddress) {
   if (method == "GET" && target == "/") {
     return {200, palettePage()};
   }
   if (method == "POST") {
+    if (target == lily_web::presencePath) {
+      devices.heartbeat(clientAddress, millis());
+      return {200, ""};
+    }
     for (int i = 0; i < lily_web::paletteCount; ++i) {
       if (target == lily_web::paths[i]) {
         return selectPalette(i) ? preview::http::Response{200, lily_web::saved}
@@ -111,13 +119,23 @@ bool startWifi() {
 #ifdef ESP32_PREVIEW
   return preview::http::start(route);
 #else
-  if (!WiFi.softAP(wifiName, wifiPassword)) {
+  if (!WiFi.softAP(wifiName, wifiPassword, 1, false, lily_presence::capacity)) {
     WiFi.mode(WIFI_OFF);
     return false;
   }
   web.begin();
   return true;
 #endif
+}
+
+constexpr int badgeTop = 191;
+constexpr uint16_t badgeBackground = 0x1907;
+
+void drawDeviceCount(int count) {
+  static_assert(lily_presence::capacity <= 9);
+  char digit[] = {static_cast<char>('0' + count), '\0'};
+  lily_menu::text(screen, badgeTop + 3, digit,
+                  count ? lily_menu::accent : lily_menu::muted, 2, 204, badgeBackground);
 }
 
 void showWifiInstructions() {
@@ -159,13 +177,17 @@ void showWifiInstructions() {
     std::snprintf(url, sizeof(url), "http://%s", ip.c_str());
     text(screen, 178, url, primary);
 #endif
+    screen.fillRect(margin, badgeTop, size - margin * 2, 20, badgeBackground);
+    screen.fillRect(margin, badgeTop, 2, 20, accent);
+    text(screen, badgeTop + 7, "DEVICES ONLINE", primary, 1, margin + 10, badgeBackground);
+    drawDeviceCount(shownDevices);
   }
 
 #ifdef ESP32_PREVIEW
-  text(screen, 215, "B: BACK TO FLOWER", muted);
+  text(screen, 221, "B: BACK TO FLOWER", muted);
   preview::endFrame();
 #else
-  text(screen, 215, "BOOT: BACK TO FLOWER", muted);
+  text(screen, 221, "BOOT: BACK TO FLOWER", muted);
 #endif
 }
 
@@ -187,6 +209,8 @@ void dispatch(Event event) {
   switch (mode) {
     case Mode::Flower:
       stopWifi();
+      devices = {};
+      shownDevices = 0;
       animation.restart();
       break;
     case Mode::Wifi:
@@ -220,6 +244,10 @@ void setup() {
   WiFi.mode(WIFI_OFF);
   preferencesOpen = preferences.begin("lily", false);
   palette = preferencesOpen ? preferences.getUChar("palette", 0) : 0;
+  web.on(lily_web::presencePath, HTTP_POST, [] {
+    devices.heartbeat(static_cast<uint32_t>(web.client().remoteIP()), millis());
+    web.send(200, "text/plain", "");
+  });
   web.on("/", HTTP_GET, [] {
     web.sendHeader("Cache-Control", "no-store");
     web.send(200, "text/html; charset=utf-8", palettePage());
@@ -261,7 +289,15 @@ void loop() {
     case Mode::WifiError:
       break;
   }
-  if (lily_state::timedOut(mode, modeEnteredAt, millis())) {
+  const uint32_t now = millis();
+  if (mode == Mode::Wifi) {
+    const int online = devices.count(now);
+    if (online != shownDevices) {
+      drawDeviceCount(online);
+      shownDevices = online;
+    }
+  }
+  if (lily_state::timedOut(mode, modeEnteredAt, now)) {
     dispatch(Event::TimedOut);
   }
 #ifndef ESP32_PREVIEW

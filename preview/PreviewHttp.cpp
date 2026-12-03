@@ -20,6 +20,7 @@ using Clock = std::chrono::steady_clock;
 
 int listener = -1;
 int client = -1;
+uint32_t clientAddress;
 Clock::time_point acceptedAt;
 char request[8192];
 size_t received;
@@ -35,7 +36,8 @@ void respond(std::string_view requestLine) {
   if (methodEnd != std::string_view::npos && versionStart > methodEnd + 1 &&
       requestLine.substr(versionStart + 1, 7) == "HTTP/1.") {
     result = route(requestLine.substr(0, methodEnd),
-                   requestLine.substr(methodEnd + 1, versionStart - methodEnd - 1));
+                   requestLine.substr(methodEnd + 1, versionStart - methodEnd - 1),
+                   clientAddress);
   }
   const char *reason = "OK";
   switch (result.status) {
@@ -101,7 +103,9 @@ void poll() {
     return;
   }
   if (client < 0) {
-    client = accept(listener, nullptr, nullptr);
+    sockaddr_in peer{};
+    socklen_t peerLength = sizeof(peer);
+    client = accept(listener, reinterpret_cast<sockaddr *>(&peer), &peerLength);
     if (client < 0) {
       return;
     }
@@ -111,6 +115,7 @@ void poll() {
       closeSocket(client);
       return;
     }
+    clientAddress = ntohl(peer.sin_addr.s_addr);
     acceptedAt = Clock::now();
     received = 0;
     response = {};

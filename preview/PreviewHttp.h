@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 namespace preview::http {
@@ -9,7 +10,7 @@ struct Response {
   int status;
   const char *body;
 };
-using Handler = Response (*)(std::string_view method, std::string_view target);
+using Handler = Response (*)(std::string_view method, std::string_view target, uint32_t clientAddress);
 
 bool start(Handler handler);
 void stop();

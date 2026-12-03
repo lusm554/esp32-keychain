@@ -2,6 +2,7 @@
 
 namespace lily_web {
 constexpr int paletteCount = 3;
+constexpr char presencePath[] = "/presence";
 constexpr const char *paths[paletteCount] = {"/palette/0", "/palette/1", "/palette/2"};
 
 inline char page[] = R"HTML(<!doctype html>
@@ -43,6 +44,16 @@ const menu = document.querySelector("main");
 const buttons = Array.from(menu.querySelectorAll("button"));
 const feedback = menu.querySelector('[role="status"]');
 
+function heartbeat() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1800);
+  fetch("/presence", {method: "POST", signal: controller.signal})
+    .catch(() => {})
+    .finally(() => clearTimeout(timeout));
+}
+heartbeat();
+const presenceTimer = setInterval(heartbeat, 2000);
+
 for (const [index, button] of buttons.entries()) {
   button.addEventListener("click", async event => {
     event.preventDefault();
@@ -57,6 +68,7 @@ for (const [index, button] of buttons.entries()) {
         signal: controller.signal
       });
       if (response.ok) {
+        clearInterval(presenceTimer);
         menu.dataset.current = String(index);
         feedback.textContent = "Расцветка сохранена. Для нового выбора включи Wi-Fi и обнови страницу.";
         return;

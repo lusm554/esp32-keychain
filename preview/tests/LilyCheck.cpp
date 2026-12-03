@@ -77,14 +77,49 @@ int main() {
   pressBoot();
   assert(mode == Mode::Wifi && listening);
   const auto instructions = preview::framebuffer;
-  const auto page = handler("GET", "/");
+  const auto page = handler("GET", "/", 1);
   assert(page.status == 200);
   assert(std::strstr(page.body, "<main data-current=\"2\"") != nullptr);
-  assert(handler("POST", "/palette/9").status == 404);
-  assert(handler("GET", "/palette/1").status == 404);
+  assert(handler("POST", "/palette/9", 1).status == 404);
+  assert(handler("GET", "/palette/1", 1).status == 404);
   pressBoot();
   expectFlower(2);
   assert(saveCount == 0);
+
+  pressBoot();
+  assert(shownDevices == 0);
+  assert(handler("POST", "/presence", 1).status == 200);
+  loop();
+  assert(shownDevices == 1 && preview::framebuffer != instructions);
+  assert(handler("POST", "/presence", 1).status == 200);
+  assert(handler("POST", "/presence", 2).status == 200);
+  loop();
+  assert(shownDevices == 2);
+  devices = {};
+  const uint32_t now = millis();
+  devices.heartbeat(1, now - lily_presence::timeoutMs);
+  devices.heartbeat(2, now - lily_presence::timeoutMs + 100);
+  loop();
+  assert(shownDevices == 1);
+  devices.heartbeat(2, now - lily_presence::timeoutMs);
+  loop();
+  assert(shownDevices == 0 && preview::framebuffer == instructions);
+  pressBoot();
+  expectFlower(2);
+
+  lily_presence::Devices tracked;
+  tracked.heartbeat(1, nearWrap);
+  tracked.heartbeat(1, nearWrap + 2000);
+  tracked.heartbeat(2, nearWrap + 2000);
+  assert(tracked.count(nearWrap + 6999) == 2);
+  assert(tracked.count(nearWrap + 7000) == 0);
+  for (int i = 1; i <= lily_presence::capacity; ++i) {
+    tracked.heartbeat(i, 10000);
+  }
+  tracked.heartbeat(10, 10000);
+  assert(tracked.count(10000) == lily_presence::capacity);
+  tracked.heartbeat(10, 15000);
+  assert(tracked.count(15000) == 1);
 
   pressBoot();
   elapse(wifiTimeoutMs);
@@ -108,22 +143,22 @@ int main() {
 
   pressBoot();
   failSave = true;
-  assert(handler("POST", "/palette/1").status == 500);
+  assert(handler("POST", "/palette/1", 1).status == 500);
   assert(mode == Mode::Wifi && palette == 2 && listening);
   failSave = false;
-  assert(handler("POST", "/palette/1").status == 200);
+  assert(handler("POST", "/palette/1", 1).status == 200);
   assert(mode == Mode::Confirming && listening && savedPalette == 1);
-  assert(handler("POST", "/palette/1").status == 200);
-  assert(handler("POST", "/palette/0").status == 500);
+  assert(handler("POST", "/palette/1", 1).status == 200);
+  assert(handler("POST", "/palette/0", 1).status == 500);
   assert(saveCount == 2);
   elapse(confirmationMs);
   expectFlower(1);
 
   pressBoot();
-  assert(handler("POST", "/palette/1").status == 200);
+  assert(handler("POST", "/palette/1", 1).status == 200);
   assert(mode == Mode::Confirming && saveCount == 2);
   pressBoot();
   expectFlower(1);
 
-  std::puts("Lily preview: cancellation, timeout, Wi-Fi failure, retry and palette persistence passed.");
+  std::puts("Lily preview: cancellation, timeout, Wi-Fi failure, retry, device presence and palette persistence passed.");
 }
