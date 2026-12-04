@@ -195,7 +195,11 @@ void showWifiInstructions() {
     text(screen, 86, "RETURNING TO FLOWER", muted);
   } else {
 #ifdef ESP32_PREVIEW
+#ifdef ESP32_BROWSER_PREVIEW
+    text(screen, 63, "1  OPEN MENU ON PC", muted);
+#else
     text(screen, 63, "1  OPEN SAFARI ON MAC", muted);
+#endif
     char url[32];
     std::snprintf(url, sizeof(url), "http://localhost:%d", preview::http::port);
     text(screen, 82, url, primary);

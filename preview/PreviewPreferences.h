@@ -1,5 +1,12 @@
 #pragma once
 
+#ifdef ESP32_BROWSER_PREVIEW
+namespace preview {
+int loadPalette();
+bool savePalette(int palette);
+}
+#else
+
 #include <CoreFoundation/CoreFoundation.h>
 
 namespace preview {
@@ -20,3 +27,5 @@ inline bool savePalette(int palette) {
   return CFPreferencesAppSynchronize(paletteDomain());
 }
 }  // namespace preview
+
+#endif
