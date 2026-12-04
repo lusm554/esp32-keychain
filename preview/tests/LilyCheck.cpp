@@ -159,5 +159,47 @@ int main() {
   tracked.heartbeat(10, 15000);
   assert(tracked.count(15000) == 1);
 
-  std::puts("Lily preview: permanent Wi-Fi, display toggle, retry, live palettes and presence passed.");
+  assert(handler("POST", "/game/1/01234567/join", 1).status == 200);
+  assert(mode == Mode::Game && game.active() && !game.duet());
+  loop();
+  assert(preview::framebuffer.back() == signal_game::fieldColor);
+  assert(handler("POST", "/game/1/00000002/join", 2).status == 409);
+  assert(handler("POST", "/game/2/00000002/left", 2).status == 409);
+  assert(handler("POST", "/game/3/00000002/join", 2).status == 404);
+  assert(handler("POST", "/game/2/00000000/join", 2).status == 404);
+  assert(handler("POST", "/game/2/00000002/join", 2).status == 200);
+  assert(game.duet() && mode == Mode::Game);
+  assert(handler("POST", "/palette/1", 1).status == 200 && mode == Mode::Game);
+  pressBoot();
+  assert(mode == Mode::ConnectionInfo && game.duet());
+  pressBoot();
+  assert(mode == Mode::Game && game.duet());
+  assert(handler("POST", "/game/2/00000002/leave", 2).status == 200);
+  assert(mode == Mode::Game && game.active() && !game.duet());
+  assert(handler("POST", "/game/1/01234567/leave", 1).status == 200);
+  expectFlower(1);
+
+  signal_game::Game sample;
+  assert(sample.control({1, 7, "join"}, 10) == 200);
+  assert(sample.control({1, 7, "right"}, 10) == 200);
+  sample.update(43);
+  assert(sample.player[1].x > 120);
+  const int rest = sample.player[1].x;
+  sample.update(800);
+  assert(sample.player[1].x == rest);
+  sample.drops[0] = {rest, signal_game::floorY - 5, true, false};
+  sample.update(833);
+  assert(sample.player[1].score == 1 && !sample.drops[0].active);
+  sample.drops[0] = {rest, signal_game::floorY - 5, true, true};
+  sample.update(866);
+  assert(sample.player[1].score == 0 && !sample.drops[0].active);
+  assert(sample.control({1, 7, "idle"}, signal_game::roundMs + 10) == 200);
+  sample.update(signal_game::roundMs + 10);
+  assert(sample.finished && sample.secondsLeft(signal_game::roundMs + 10) == 0);
+  assert(sample.control({1, 7, "again"}, signal_game::roundMs + 20) == 200);
+  assert(!sample.finished && sample.player[1].score == 0);
+  sample.update(signal_game::roundMs + 20 + signal_game::controllerTimeoutMs);
+  assert(!sample.active());
+
+  std::puts("Lily preview: Wi-Fi, palettes, solo/duet, movement, scoring and controller timeout passed.");
 }

@@ -43,13 +43,14 @@ void respond(std::string_view requestLine) {
   switch (result.status) {
     case 400: reason = "Bad Request"; break;
     case 404: reason = "Not Found"; break;
+    case 409: reason = "Conflict"; break;
     case 500: reason = "Internal Server Error"; break;
   }
   char header[256];
   std::snprintf(header, sizeof(header),
-                "HTTP/1.1 %d %s\r\nContent-Type: %s; charset=utf-8\r\n"
+                "HTTP/1.1 %d %s\r\nContent-Type: %s\r\n"
                 "Content-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
-                result.status, reason, result.status == 200 ? "text/html" : "text/plain",
+                result.status, reason, result.contentType,
                 std::strlen(result.body));
   responseStorage = header;
   responseStorage += result.body;

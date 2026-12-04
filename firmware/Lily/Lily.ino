@@ -14,9 +14,11 @@
 #include "LilyPresence.h"
 #include "LilyState.h"
 #include "LilyWeb.h"
+#include "SignalDisplay.h"
 
 #include <cstdio>
 #include <cstring>
+#include <string_view>
 
 namespace {
 using lily_state::Event;
@@ -32,6 +34,8 @@ int shownDevices = 0;
 
 Adafruit_ST7789 screen(-1, D0, D1);
 lily_animation::Player animation(screen);
+signal_game::Game game;
+signal_game::GameDisplay gameDisplay;
 
 void dispatch(Event event);
 
@@ -86,7 +90,7 @@ bool selectPalette(int choice) {
     }
   }
   palette = choice;
-  if (showPalette) {
+  if (showPalette && !game.active()) {
     dispatch(Event::PaletteSelected);
     animation.showPalette();
   }
@@ -99,11 +103,15 @@ const char *activePalette() {
   return colors[palette];
 }
 
-#ifdef ESP32_PREVIEW
-preview::http::Response route(std::string_view method, std::string_view target,
-                              uint32_t clientAddress) {
+struct WebReply {
+  int status;
+  const char *body;
+  const char *contentType = "text/plain; charset=utf-8";
+};
+
+WebReply handleRequest(std::string_view method, std::string_view target, uint32_t clientAddress) {
   if (method == "GET" && target == "/") {
-    return {200, palettePage()};
+    return {200, palettePage(), "text/html; charset=utf-8"};
   }
   if (method == "POST") {
     if (target == lily_web::presencePath) {
@@ -112,12 +120,37 @@ preview::http::Response route(std::string_view method, std::string_view target,
     }
     for (int i = 0; i < lily_web::paletteCount; ++i) {
       if (target == lily_web::paths[i]) {
-        return selectPalette(i) ? preview::http::Response{200, lily_web::saved}
-                                : preview::http::Response{500, lily_web::saveFailed};
+        return selectPalette(i) ? WebReply{200, lily_web::saved, "text/html; charset=utf-8"}
+                                : WebReply{500, lily_web::saveFailed};
+      }
+    }
+
+    signal_game::Command command{};
+    if (signal_game::parse(target, command)) {
+      const auto now = static_cast<uint32_t>(millis());
+      game.update(now);
+      const int status = game.control(command, now);
+      if (status == 409) {
+        return {409, "Controller unavailable"};
+      }
+      if (status == 200) {
+        if (command.action == "join") {
+          dispatch(Event::GameJoined);
+        } else if (!game.active()) {
+          dispatch(Event::GameClosed);
+        }
+        devices.heartbeat(clientAddress, now);
+        return {200, game.finished ? "finished" : "playing"};
       }
     }
   }
   return {404, "Not found"};
+}
+
+#ifdef ESP32_PREVIEW
+preview::http::Response route(std::string_view method, std::string_view target, uint32_t address) {
+  const auto reply = handleRequest(method, target, address);
+  return {reply.status, reply.body, reply.contentType};
 }
 #endif
 
@@ -203,7 +236,7 @@ void tryWifi() {
 }
 
 void dispatch(Event event) {
-  const Mode next = lily_state::nextMode(mode, event, wifiReady);
+  const Mode next = lily_state::nextMode(mode, event, wifiReady, game.active());
   if (next == mode) {
     return;
   }
@@ -218,6 +251,9 @@ void dispatch(Event event) {
       break;
     case Mode::WifiError:
       showWifiInstructions();
+      break;
+    case Mode::Game:
+      gameDisplay.invalidate();
       break;
   }
   modeEnteredAt = millis();
@@ -243,26 +279,13 @@ void setup() {
   WiFi.mode(WIFI_OFF);
   preferencesOpen = preferences.begin("lily", false);
   palette = preferencesOpen ? preferences.getUChar("palette", 0) : 0;
-  web.on(lily_web::presencePath, HTTP_POST, [] {
-    devices.heartbeat(static_cast<uint32_t>(web.client().remoteIP()), millis());
+  web.onNotFound([] {
+    const char *method = web.method() == HTTP_GET ? "GET" : (web.method() == HTTP_POST ? "POST" : "");
+    const auto path = web.uri();
+    const auto reply = handleRequest(method, path.c_str(), static_cast<uint32_t>(web.client().remoteIP()));
     web.sendHeader("Cache-Control", "no-store");
-    web.send(200, "text/plain", activePalette());
+    web.send(reply.status, reply.contentType, reply.body);
   });
-  web.on("/", HTTP_GET, [] {
-    web.sendHeader("Cache-Control", "no-store");
-    web.send(200, "text/html; charset=utf-8", palettePage());
-  });
-  for (int i = 0; i < lily_web::paletteCount; ++i) {
-    web.on(lily_web::paths[i], HTTP_POST, [i] {
-      const bool saved = selectPalette(i);
-      web.sendHeader("Cache-Control", "no-store");
-      if (saved) {
-        web.send(200, "text/html; charset=utf-8", lily_web::saved);
-      } else {
-        web.send(500, "text/plain; charset=utf-8", lily_web::saveFailed);
-      }
-    });
-  }
 #endif
   if (palette < 0 || palette >= lily_web::paletteCount) {
     palette = 0;
@@ -288,7 +311,13 @@ void loop() {
   }
 
   const uint32_t now = millis();
-  if (mode == Mode::Flower) {
+  game.update(now);
+  if (mode == Mode::Game && !game.active()) {
+    dispatch(Event::GameClosed);
+  }
+  if (mode == Mode::Game) {
+    gameDisplay.update(screen, game, now);
+  } else if (mode == Mode::Flower) {
     animation.update(palette);
   } else if (mode == Mode::ConnectionInfo) {
     const int online = devices.count(now);
