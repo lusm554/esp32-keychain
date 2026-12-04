@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Фотогалерея фактур 3D-печати для корпуса ESP32-брелка.">
+  <title>Как выглядит 3D-печать · ESP32-брелок</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f0f3ef;
+      --ink: #1c2723;
+      --muted: #43574e;
+      --rule: #bac9c1;
+      --green: #164b3c;
+      --highlight: #d3ebd7;
+      font: 100%/1.5 system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    a { color: var(--green); text-underline-offset: .18em; }
+    :focus-visible { outline: 3px solid #246c53; outline-offset: 3px; }
+    .wrap { width: min(94%, 84rem); margin-inline: auto; }
+    .hero { background: #19362e; color: #f3f8f3; padding-block: clamp(2.4rem, 7vw, 6rem); }
+    .hero p { margin: 0; }
+    .hero .kicker { color: #bddecb; font-weight: 650; }
+    h1 { font-size: clamp(2.65rem, 7.1vw, 6.7rem); line-height: .96; letter-spacing: -.065em; margin: .35em 0; max-width: 13ch; }
+    .hero .intro { font-size: clamp(1.05rem, 2vw, 1.35rem); max-width: 54ch; color: #e2eee6; }
+    .jump { display: flex; flex-wrap: wrap; gap: .45rem; padding-block: 1.15rem; }
+    .jump a { border: 1px solid var(--rule); border-radius: 100vw; padding: .36rem .7rem; font-size: .9rem; font-weight: 660; text-decoration: none; }
+    .jump a:hover { background: var(--highlight); }
+    .jump a.priority { background: var(--highlight); border-color: #9cbeae; }
+    section { border-top: 1px solid var(--rule); margin-block: 0 2.4rem; padding-top: 1.4rem; }
+    .section-heading { display: flex; gap: .5rem 1rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .35rem; }
+    h2 { font-size: clamp(1.7rem, 4vw, 2.65rem); line-height: 1.12; letter-spacing: -.032em; margin: 0; }
+    .tech { color: var(--muted); font-size: .9rem; font-weight: 650; }
+    .note { max-width: 75ch; margin: .45rem 0 1.2rem; color: var(--muted); }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.4rem), 1fr)); gap: .8rem; }
+    figure { min-width: 0; margin: 0; background: white; border: 1px solid var(--rule); border-radius: .55rem; overflow: hidden; }
+    .photo { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #e4eae6; cursor: zoom-in; }
+    .photo:focus-visible { outline-offset: -4px; }
+    .photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; color: var(--muted); font-size: .9rem; }
+    figcaption { display: grid; gap: .18rem; padding: .55rem .65rem .65rem; font-size: .94rem; line-height: 1.34; }
+    .source { width: fit-content; font-size: .87rem; }
+    footer { border-top: 1px solid var(--rule); padding: 1.4rem 0 2rem; color: var(--muted); }
+    footer p { max-width: 78ch; }
+    dialog { background: #f8faf8; border: 1px solid var(--rule); border-radius: .6rem; padding: .7rem; max-width: 94vw; max-height: 95vh; }
+    dialog::backdrop { background: #10251eea; }
+    .viewer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .55rem; }
+    .viewer-actions button { background: white; border: 1px solid var(--rule); border-radius: .35rem; font: inherit; color: var(--ink); padding: .35rem .7rem; cursor: pointer; }
+    .viewer-actions button:hover { background: var(--highlight); }
+    .viewer-actions button:last-child { margin-left: auto; }
+    #large-photo { display: block; width: min(80rem, 88vw); height: min(70vh, 58rem); object-fit: contain; background: #e4eae6; }
+    .viewer-caption { display: flex; flex-wrap: wrap; gap: .3rem .8rem; padding-top: .5rem; }
+    @media (max-width: 36rem) {
+      .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+      figcaption { padding: .45rem; font-size: .86rem; }
+      #large-photo { height: min(60vh, 36rem); }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero" id="top">
+    <div class="wrap">
+      <p class="kicker">ESP32-брелок · корпус</p>
+      <h1>Как выглядит 3D-печать</h1>
+      <p class="intro">43 фотографии для выбора корпуса. Сравни полосы на стенках, зерно и блеск материалов из прайса. Нажми на фото, чтобы рассмотреть деталь крупнее.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="jump" aria-label="Разделы галереи">
+      <a href="#benchy">Одна форма</a>
+      <a class="priority" href="#petg">PETG</a>
+      <a class="priority" href="#sls">PA12 SLS</a>
+      <a href="#pla">PLA</a>
+      <a href="#abs">ABS</a>
+      <a href="#flex">FLEX / TPU</a>
+      <a href="#sla">SLA</a>
+      <a href="#pj">PolyJet</a>
+      <a href="#cjp">Гипс CJP</a>
+      <a href="#metal">Металл</a>
+    </nav>
+
+    <section id="benchy" aria-labelledby="heading-benchy">
+      <div class="section-heading"><h2 id="heading-benchy">Одна форма, четыре технологии</h2></div>
+      <p class="note">Xometry напечатала одну и ту же лодку Benchy разными способами. На каждом фото слева деталь до испытания, справа — после абразивной обработки. Для сравнения исходной фактуры смотри на левые образцы.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/88262960-122c-430f-80f5-34511bd39ffa_DSC00121.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1129%2C747%2C4001%2C2667&amp;w=1400" target="_blank" rel="noopener" aria-label="Увеличить фото. FDM · красный PLA">
+          <img src="https://images.prismic.io/xometry-marketing/88262960-122c-430f-80f5-34511bd39ffa_DSC00121.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1129%2C747%2C4001%2C2667&amp;w=1400" alt="FDM · красный PLA" decoding="async">
+        </a>
+        <figcaption><span>FDM · красный PLA</span><a class="source" href="https://www.xometry.com/resources/blog/will-it-erode-pt-1/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/8b44f3eb-991b-402e-bdab-f9075b60c713_DSC00137.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1095%2C659%2C4001%2C2667&amp;w=1400" target="_blank" rel="noopener" aria-label="Увеличить фото. SLA · смола Somos EvoLVe 128">
+          <img src="https://images.prismic.io/xometry-marketing/8b44f3eb-991b-402e-bdab-f9075b60c713_DSC00137.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1095%2C659%2C4001%2C2667&amp;w=1400" alt="SLA · смола Somos EvoLVe 128" decoding="async">
+        </a>
+        <figcaption><span>SLA · смола Somos EvoLVe 128</span><a class="source" href="https://www.xometry.com/resources/blog/will-it-erode-pt-1/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/a3b493df-0d7b-4b26-8541-4d2cae59e716_DSC00127.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1031%2C695%2C4001%2C2667&amp;w=1400" target="_blank" rel="noopener" aria-label="Увеличить фото. PolyJet · жёсткий жёлтый фотополимер">
+          <img src="https://images.prismic.io/xometry-marketing/a3b493df-0d7b-4b26-8541-4d2cae59e716_DSC00127.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1031%2C695%2C4001%2C2667&amp;w=1400" alt="PolyJet · жёсткий жёлтый фотополимер" decoding="async">
+        </a>
+        <figcaption><span>PolyJet · жёсткий жёлтый фотополимер</span><a class="source" href="https://www.xometry.com/resources/blog/will-it-erode-pt-1/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/155f84ec-0c87-47ec-bb6b-bd3d3398906f_DSC00114.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1097%2C859%2C4001%2C2667&amp;w=1400" target="_blank" rel="noopener" aria-label="Увеличить фото. SLS · окрашенный PA12">
+          <img src="https://images.prismic.io/xometry-marketing/155f84ec-0c87-47ec-bb6b-bd3d3398906f_DSC00114.jpg?auto=format%2Ccompress&amp;fit=max&amp;rect=1097%2C859%2C4001%2C2667&amp;w=1400" alt="SLS · окрашенный PA12" decoding="async">
+        </a>
+        <figcaption><span>SLS · окрашенный PA12</span><a class="source" href="https://www.xometry.com/resources/blog/will-it-erode-pt-1/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="petg" aria-labelledby="heading-petg">
+      <div class="section-heading"><h2 id="heading-petg">PETG</h2><span class="tech">FDM · печать нитью</span></div>
+      <p class="note">На стенках видны горизонтальные слои. Сравни, как по-разному отражают свет гладкие и текстурированные поверхности.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://cdn.prod.website-files.com/6512f1bb1ee075a65d5ecfd1/6536a64e188f3ae3a1a57f87_5783-black-petg-fdm.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Чёрный PETG · форма и кромки">
+          <img src="https://cdn.prod.website-files.com/6512f1bb1ee075a65d5ecfd1/6536a64e188f3ae3a1a57f87_5783-black-petg-fdm.jpg" alt="Чёрный PETG · форма и кромки" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чёрный PETG · форма и кромки</span><a class="source" href="https://www.makelab.com/3d-printing-materials/petg" target="_blank" rel="noopener">Makelab</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://cdn.prod.website-files.com/5e2473a79b89b61b1f3e3f38/62c69d8ba008752920bfe380_PETG%20Premium.jpeg" target="_blank" rel="noopener" aria-label="Увеличить фото. PETG · стенка под углом">
+          <img src="https://cdn.prod.website-files.com/5e2473a79b89b61b1f3e3f38/62c69d8ba008752920bfe380_PETG%20Premium.jpeg" alt="PETG · стенка под углом" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>PETG · стенка под углом</span><a class="source" href="https://www.3dmitech.co.uk/3d-printing-materials/petg" target="_blank" rel="noopener">3D Mitech</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://media.invisioncic.com/ultimake/monthly_2016_07/IMG_5365.JPG.07093f1731763c516e30d0d5241030a0.JPG" target="_blank" rel="noopener" aria-label="Увеличить фото. PETG · слои на торце">
+          <img src="https://media.invisioncic.com/ultimake/monthly_2016_07/IMG_5365.JPG.07093f1731763c516e30d0d5241030a0.JPG" alt="PETG · слои на торце" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>PETG · слои на торце</span><a class="source" href="https://community.ultimaker.com/topic/14443-petg-stabilit%C3%A4t/" target="_blank" rel="noopener">UltiMaker Community</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://pic2-cdn.creality.com/model/e33d3934bf53f3be7bb6b8a77a46724f.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Чёрные детали · блеск на изгибах">
+          <img src="https://pic2-cdn.creality.com/model/e33d3934bf53f3be7bb6b8a77a46724f.png" alt="Чёрные детали · блеск на изгибах" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чёрные детали · блеск на изгибах</span><a class="source" href="https://www.crealitycloud.com/post-detail/68df5a2eaaaa058eab37713e" target="_blank" rel="noopener">Creality Cloud</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.prusa3d.com/content/images/product/5ad12462-e6fd-4d96-8e4b-a03f51e58fa1.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. PETG с углеволокном · другая фактура">
+          <img src="https://www.prusa3d.com/content/images/product/5ad12462-e6fd-4d96-8e4b-a03f51e58fa1.jpg" alt="PETG с углеволокном · другая фактура" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>PETG с углеволокном · другая фактура</span><a class="source" href="https://www.prusa3d.com/product/prusament-petg-carbon-fiber-black-1kg/" target="_blank" rel="noopener">Prusa</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="sls" aria-labelledby="heading-sls">
+      <div class="section-heading"><h2 id="heading-sls">Полиамид PA12</h2><span class="tech">SLS · спекание порошка</span></div>
+      <p class="note">Обычно матовая, мелкозернистая поверхность. На тёмных корпусах текстуру хорошо видно у рёбер и винтовых стоек.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/0e/0a/0e0affa1-9bcc-471a-ae19-7fbca476e764/nylon-12-hard-case-sample.jpg__1354x0_q85_subsampling-2.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Корпус · фактура на плоской крышке">
+          <img src="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/0e/0a/0e0affa1-9bcc-471a-ae19-7fbca476e764/nylon-12-hard-case-sample.jpg__1354x0_q85_subsampling-2.jpg" alt="Корпус · фактура на плоской крышке" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Корпус · фактура на плоской крышке</span><a class="source" href="https://formlabs.com/blog/fuse-1-nylon-12-3d-printing-faq/" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/70/cf/70cf6a9a-32dd-49d1-8a51-41122117a1e2/nylon-12-pathfinder.png__1184x0_subsampling-2.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Половинки корпуса · наружные и внутренние стенки">
+          <img src="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/70/cf/70cf6a9a-32dd-49d1-8a51-41122117a1e2/nylon-12-pathfinder.png__1184x0_subsampling-2.png" alt="Половинки корпуса · наружные и внутренние стенки" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Половинки корпуса · наружные и внутренние стенки</span><a class="source" href="https://formlabs.com/blog/fuse-1-nylon-12-3d-printing-faq/" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/ec/a5/eca5ff64-7aca-4b28-970e-033cd5609cce/reekon-tools-nylon-12-2.jpg__1354x0_q85_subsampling-2.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Детали инструмента · скругления и кромки">
+          <img src="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/ec/a5/eca5ff64-7aca-4b28-970e-033cd5609cce/reekon-tools-nylon-12-2.jpg__1354x0_q85_subsampling-2.jpg" alt="Детали инструмента · скругления и кромки" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Детали инструмента · скругления и кромки</span><a class="source" href="https://formlabs.com/it/negozio/materials/nylon-12-powder/" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.creat3d.shop/uploads/1/Rugged%20casing_in%20use.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Защитный корпус в сборе">
+          <img src="https://www.creat3d.shop/uploads/1/Rugged%20casing_in%20use.png" alt="Защитный корпус в сборе" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Защитный корпус в сборе</span><a class="source" href="https://www.creat3d.shop/news/design-freedom-with-sls-3d-printing-rugged-casing" target="_blank" rel="noopener">CREAT3D</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://3dprintersperth.com.au/cdn/shop/products/Nylon_12_Sample_Part_Compatible_Fuse_1_Plus_30W_1800x.jpg?v=1744686211" target="_blank" rel="noopener" aria-label="Увеличить фото. Образцы Nylon 12 · разные формы">
+          <img src="https://3dprintersperth.com.au/cdn/shop/products/Nylon_12_Sample_Part_Compatible_Fuse_1_Plus_30W_1800x.jpg?v=1744686211" alt="Образцы Nylon 12 · разные формы" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Образцы Nylon 12 · разные формы</span><a class="source" href="https://3dprintersperth.com.au/products/fuse-1-plus-30w-sls-3d-printer" target="_blank" rel="noopener">3D Printers Perth</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="pla" aria-labelledby="heading-pla">
+      <div class="section-heading"><h2 id="heading-pla">PLA</h2><span class="tech">FDM · печать нитью</span></div>
+      <p class="note">Блеск сильно зависит от марки нити. Глянцевый корпус и матовый образец ниже напечатаны из PLA.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://www.facfox3d.com/uploads/202324074/3d-print-electric-pla-box1fb41891-4cdc-4952-9e0a-be8dfdcd716b.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Глянцевый корпус для электроники">
+          <img src="https://www.facfox3d.com/uploads/202324074/3d-print-electric-pla-box1fb41891-4cdc-4952-9e0a-be8dfdcd716b.jpg" alt="Глянцевый корпус для электроники" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Глянцевый корпус для электроники</span><a class="source" href="https://www.facfox3d.com/3d-printing-service/fdm-3d-printing-service/3d-print-electric-pla-box.html" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://asset.conrad.com/media10/isa/160267/c1/-/pl/002706202PI02/image.jpg?align=center&amp;ex=400&amp;ey=400&amp;format=jpg&amp;x=400&amp;y=400" target="_blank" rel="noopener" aria-label="Увеличить фото. Матовый чёрный PLA · тестовая лодка">
+          <img src="https://asset.conrad.com/media10/isa/160267/c1/-/pl/002706202PI02/image.jpg?align=center&amp;ex=400&amp;ey=400&amp;format=jpg&amp;x=400&amp;y=400" alt="Матовый чёрный PLA · тестовая лодка" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Матовый чёрный PLA · тестовая лодка</span><a class="source" href="https://www.conrad.pl/pl/p/esun-epla-matte-black-filament-do-drukarek-3d-pla-matowy-1-75-mm-1-kg-czarny-matowy-2706202.html" target="_blank" rel="noopener">Conrad / eSUN</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://ziro3d.com/cdn/shop/files/10_3b469bc7-7cd4-47a1-ae76-28251df78017.jpg?v=1747118892&amp;width=1946" target="_blank" rel="noopener" aria-label="Увеличить фото. Трёхцветный матовый PLA · слои на изгибе">
+          <img src="https://ziro3d.com/cdn/shop/files/10_3b469bc7-7cd4-47a1-ae76-28251df78017.jpg?v=1747118892&amp;width=1946" alt="Трёхцветный матовый PLA · слои на изгибе" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Трёхцветный матовый PLA · слои на изгибе</span><a class="source" href="https://ziro3d.com/products/ziro-tri-color-matte-pla-filament-1-75mm-shadow" target="_blank" rel="noopener">ZIRO</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.squarespace-cdn.com/content/v1/5d88f1f13db677155dee50fa/1624698984389-QMKJBSM29HBG47VFMPJG/vlcsnap-2021-06-26-10h57m43s249.png?format=2500w" target="_blank" rel="noopener" aria-label="Увеличить фото. Серия тестовых отпечатков из PLA">
+          <img src="https://images.squarespace-cdn.com/content/v1/5d88f1f13db677155dee50fa/1624698984389-QMKJBSM29HBG47VFMPJG/vlcsnap-2021-06-26-10h57m43s249.png?format=2500w" alt="Серия тестовых отпечатков из PLA" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Серия тестовых отпечатков из PLA</span><a class="source" href="https://www.cnckitchen.com/blog/making-simple-pla-filament-with-the-3devo-composer-450" target="_blank" rel="noopener">CNC Kitchen</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="abs" aria-labelledby="heading-abs">
+      <div class="section-heading"><h2 id="heading-abs">ABS</h2><span class="tech">FDM · печать нитью</span></div>
+      <p class="note">На образцах видны слои на стенках, рёбрах и сложных углах. Финиш зависит от нити и обработки.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://framerusercontent.com/images/chiufQz7sBFRH7XYOIWAPCABs8.png?height=1760&amp;width=3073" target="_blank" rel="noopener" aria-label="Увеличить фото. Чёрная деталь · переходы и фаски">
+          <img src="https://framerusercontent.com/images/chiufQz7sBFRH7XYOIWAPCABs8.png?height=1760&amp;width=3073" alt="Чёрная деталь · переходы и фаски" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чёрная деталь · переходы и фаски</span><a class="source" href="https://incept3d.com/materials/ABS" target="_blank" rel="noopener">Incept 3D</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/d4b91f53-c8b3-4313-9beb-34f4ce38c474_FDM%20ABS-M30%20Blue.jpg?auto=compress%2Cformat&amp;fit=max&amp;h=445&amp;ixlib=gatsbyFP&amp;rect=0%2C193%2C1270%2C565&amp;w=1000" target="_blank" rel="noopener" aria-label="Увеличить фото. Синий ABS-M30 · скругления и грани">
+          <img src="https://images.prismic.io/xometry-marketing/d4b91f53-c8b3-4313-9beb-34f4ce38c474_FDM%20ABS-M30%20Blue.jpg?auto=compress%2Cformat&amp;fit=max&amp;h=445&amp;ixlib=gatsbyFP&amp;rect=0%2C193%2C1270%2C565&amp;w=1000" alt="Синий ABS-M30 · скругления и грани" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Синий ABS-M30 · скругления и грани</span><a class="source" href="https://www.xometry.com/capabilities/3d-printing-service/3d-printing-abs/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://us.v-cdn.net/6032202/uploads/RNEW8QN3PJIY/fdm-abs-top-no-bg.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Печатная плашка · мелкие элементы и текст">
+          <img src="https://us.v-cdn.net/6032202/uploads/RNEW8QN3PJIY/fdm-abs-top-no-bg.png" alt="Печатная плашка · мелкие элементы и текст" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Печатная плашка · мелкие элементы и текст</span><a class="source" href="https://community.xometry.com/kb/articles/866-comparing-small-features-and-text-by-3d-printing-process" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/Zry-eEaF0TcGI7gd_xometry_ABS_polypanels.png?auto=format%2Ccompress&amp;fit=max&amp;h=600&amp;w=600" target="_blank" rel="noopener" aria-label="Увеличить фото. Защёлкивающиеся панели · плоские поверхности">
+          <img src="https://images.prismic.io/xometry-marketing/Zry-eEaF0TcGI7gd_xometry_ABS_polypanels.png?auto=format%2Ccompress&amp;fit=max&amp;h=600&amp;w=600" alt="Защёлкивающиеся панели · плоские поверхности" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Защёлкивающиеся панели · плоские поверхности</span><a class="source" href="https://d2umhn5ltn81a6.cloudfront.net/resources/3d-printing/pla-vs-abs-3d-printing/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="flex" aria-labelledby="heading-flex">
+      <div class="section-heading"><h2 id="heading-flex">FLEX / TPU</h2><span class="tech">FDM · гибкая нить</span></div>
+      <p class="note">В прайсе FLEX обозначает гибкий материал. Эти фото показывают TPU нескольких марок и вариантов жёсткости.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://filament2print.com/img/cms/products/R3D/TPU%2095A/r3d-tpu-part.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Белый гибкий корпус TPU 95A">
+          <img src="https://filament2print.com/img/cms/products/R3D/TPU%2095A/r3d-tpu-part.png" alt="Белый гибкий корпус TPU 95A" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Белый гибкий корпус TPU 95A</span><a class="source" href="https://filament2print.com/en/flexible-tpe-tpu/2482-tpu-95a-r3d.html" target="_blank" rel="noopener">Filament2Print / R3D</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://siraya.tech/cdn/shop/files/Flex_TPU_95a-Tough.jpg?v=1720691269&amp;width=1600" target="_blank" rel="noopener" aria-label="Увеличить фото. Чёрная деталь TPU 95A в сгибе">
+          <img src="https://siraya.tech/cdn/shop/files/Flex_TPU_95a-Tough.jpg?v=1720691269&amp;width=1600" alt="Чёрная деталь TPU 95A в сгибе" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чёрная деталь TPU 95A в сгибе</span><a class="source" href="https://siraya.tech/products/siraya-tech-flex-tpu-95a-filament" target="_blank" rel="noopener">Siraya Tech</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://cdn.shopify.com/s/files/1/0742/7545/5234/files/Inslogic_TPU_95A_Filament_1.75mm_2.jpg?v=1760168366" target="_blank" rel="noopener" aria-label="Увеличить фото. Чехол из TPU 95A · тонкая стенка">
+          <img src="https://cdn.shopify.com/s/files/1/0742/7545/5234/files/Inslogic_TPU_95A_Filament_1.75mm_2.jpg?v=1760168366" alt="Чехол из TPU 95A · тонкая стенка" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чехол из TPU 95A · тонкая стенка</span><a class="source" href="https://www.inslogic3d.com/fr/blogs/blog/understanding-the-difference-inslogic-tpu-90a-vs-tpu-95a" target="_blank" rel="noopener">Inslogic</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://web-objects.markforged.com/craft/common/_small/MF_TPU_SOCIAL_IMG_HAND_462_FINAL-optomized.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Гибкий TPU 95A · крупный план">
+          <img src="https://web-objects.markforged.com/craft/common/_small/MF_TPU_SOCIAL_IMG_HAND_462_FINAL-optomized.jpg" alt="Гибкий TPU 95A · крупный план" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Гибкий TPU 95A · крупный план</span><a class="source" href="https://markforged.com/resources/blog/introducing-smooth-tpu-95a" target="_blank" rel="noopener">Markforged</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="sla" aria-labelledby="heading-sla">
+      <div class="section-heading"><h2 id="heading-sla">Фотополимер</h2><span class="tech">SLA · отверждение смолы</span></div>
+      <p class="note">Смотри на гладкие стенки и чёткие края. Чёрная стандартная смола и ударопрочная смола Tough дают разные оттенки и блеск.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://formlabs-media.formlabs.com/filer_public/d9/3f/d93fb36d-5e00-4370-b2f2-2589ccff1241/10152025_tough_2000_v2_sample_x7_085_shadow_store.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Корпус из Tough 2000 V2">
+          <img src="https://formlabs-media.formlabs.com/filer_public/d9/3f/d93fb36d-5e00-4370-b2f2-2589ccff1241/10152025_tough_2000_v2_sample_x7_085_shadow_store.jpg" alt="Корпус из Tough 2000 V2" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Корпус из Tough 2000 V2</span><a class="source" href="https://formlabs.com/request-sample-part/?part=tough-2000-v2-enclosure" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://formlabs.com/_next/image/?q=75&amp;url=https%3A%2F%2Fformlabs-media.formlabs.com%2Ffiler_public%2Fb6%2Fe5%2Fb6e5f568-6f64-4b38-8fb2-2baf739cfffd%2Foptimized_for_web_jpeg-04022024_iterations_027-sh-softness.jpg&amp;w=1200" target="_blank" rel="noopener" aria-label="Увеличить фото. Чёрная смола Black Resin V5 · детали и рёбра">
+          <img src="https://formlabs.com/_next/image/?q=75&amp;url=https%3A%2F%2Fformlabs-media.formlabs.com%2Ffiler_public%2Fb6%2Fe5%2Fb6e5f568-6f64-4b38-8fb2-2baf739cfffd%2Foptimized_for_web_jpeg-04022024_iterations_027-sh-softness.jpg&amp;w=1200" alt="Чёрная смола Black Resin V5 · детали и рёбра" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Чёрная смола Black Resin V5 · детали и рёбра</span><a class="source" href="https://formlabs.com/global/products/black-resin/" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/1f/29/1f2921f3-91d9-4a67-858d-3b9e49c2d8d7/watertight_blog_hero.jpg__1184x0_q85_subsampling-2.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Влагозащищённые корпуса из смолы">
+          <img src="https://formlabs-media.formlabs.com/filer_public_thumbnails/filer_public/1f/29/1f2921f3-91d9-4a67-858d-3b9e49c2d8d7/watertight_blog_hero.jpg__1184x0_q85_subsampling-2.jpg" alt="Влагозащищённые корпуса из смолы" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Влагозащищённые корпуса из смолы</span><a class="source" href="https://formlabs.com/blog/watertight-3d-printing/?srsltid=AfmBOopV0n7uw_kenZn0LDK8gNhUP__emysB9PFRVJp7jokC_mZU-dE0" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://hlhrapid.com/wp-content/uploads/2023/04/SLA-3d-printed-enclosure-400x400-c-default.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Прототип корпуса · плоскости и кромки">
+          <img src="https://hlhrapid.com/wp-content/uploads/2023/04/SLA-3d-printed-enclosure-400x400-c-default.jpg" alt="Прототип корпуса · плоскости и кромки" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Прототип корпуса · плоскости и кромки</span><a class="source" href="https://hlhrapid.com/3d-printing-services/sla/" target="_blank" rel="noopener">HLH Rapid</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://formlabs.com/_next/image/?q=75&amp;url=https%3A%2F%2Fformlabs-media.formlabs.com%2Ffiler_public_thumbnails%2Ffiler_public%2F61%2F88%2F618858e2-5805-4ab9-b57c-426e1ffa099d%2F02262020_tough_2000_436_v2.jpg__1354x0_q85_subsampling-2.jpg&amp;w=3840" target="_blank" rel="noopener" aria-label="Увеличить фото. Корпус и крышка из Tough 2000">
+          <img src="https://formlabs.com/_next/image/?q=75&amp;url=https%3A%2F%2Fformlabs-media.formlabs.com%2Ffiler_public_thumbnails%2Ffiler_public%2F61%2F88%2F618858e2-5805-4ab9-b57c-426e1ffa099d%2F02262020_tough_2000_436_v2.jpg__1354x0_q85_subsampling-2.jpg&amp;w=3840" alt="Корпус и крышка из Tough 2000" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Корпус и крышка из Tough 2000</span><a class="source" href="https://formlabs.com/blog/introducing-tough-2000-resin/" target="_blank" rel="noopener">Formlabs</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="pj" aria-labelledby="heading-pj">
+      <div class="section-heading"><h2 id="heading-pj">Фотополимер PJ</h2><span class="tech">PolyJet · струйная печать фотополимером</span></div>
+      <p class="note">PJ в прайсе, вероятно, означает PolyJet. Для сравнения здесь есть прозрачные и полноцветные образцы.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/c6d8c550-ff2e-457a-8da2-a4404310a79d_PolyJet-Color-Transparency-Enclosure-%281%29.jpg?auto=compress%2Cformat&amp;fit=max&amp;h=480&amp;rect=0%2C0%2C4032%2C3024&amp;w=640" target="_blank" rel="noopener" aria-label="Увеличить фото. Полупрозрачные корпуса · цвет и текстура">
+          <img src="https://images.prismic.io/xometry-marketing/c6d8c550-ff2e-457a-8da2-a4404310a79d_PolyJet-Color-Transparency-Enclosure-%281%29.jpg?auto=compress%2Cformat&amp;fit=max&amp;h=480&amp;rect=0%2C0%2C4032%2C3024&amp;w=640" alt="Полупрозрачные корпуса · цвет и текстура" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Полупрозрачные корпуса · цвет и текстура</span><a class="source" href="https://www.xometry.com/capabilities/3d-printing-service/color/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.stratasys.com/siteassets/materials/materials-catalog/polyjet-materials/verocontactclear/ultem1010_0017-1.jpg?height=500&amp;mode=crop&amp;v=4a195f&amp;width=667" target="_blank" rel="noopener" aria-label="Увеличить фото. Прозрачная деталь из VeroContactClear">
+          <img src="https://www.stratasys.com/siteassets/materials/materials-catalog/polyjet-materials/verocontactclear/ultem1010_0017-1.jpg?height=500&amp;mode=crop&amp;v=4a195f&amp;width=667" alt="Прозрачная деталь из VeroContactClear" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Прозрачная деталь из VeroContactClear</span><a class="source" href="https://www.stratasys.com/en/materials/materials-catalog/polyjet-materials/verocontactclear/" target="_blank" rel="noopener">Stratasys</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.stratasys.com/siteassets/resources/blog-posts/full-color/full-color-3d-printed-perfume-1.webp?v=499450" target="_blank" rel="noopener" aria-label="Увеличить фото. Полноцветный прототип флакона">
+          <img src="https://www.stratasys.com/siteassets/resources/blog-posts/full-color/full-color-3d-printed-perfume-1.webp?v=499450" alt="Полноцветный прототип флакона" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Полноцветный прототип флакона</span><a class="source" href="https://www.stratasys.com/en/3d-printers/printer-catalog/polyjet/j55-prime/" target="_blank" rel="noopener">Stratasys</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://en.3dplink.com/u_file/1906/photo/8570f3550b.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Прозрачный цилиндр из VeroClear">
+          <img src="https://en.3dplink.com/u_file/1906/photo/8570f3550b.jpg" alt="Прозрачный цилиндр из VeroClear" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Прозрачный цилиндр из VeroClear</span><a class="source" href="https://en.3dplink.com/veroclear/" target="_blank" rel="noopener">3DPlink</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="cjp" aria-labelledby="heading-cjp">
+      <div class="section-heading"><h2 id="heading-cjp">Гипс / минеральный композит</h2><span class="tech">CJP · струйное связывание порошка</span></div>
+      <p class="note">У цветных образцов каменистая фактура. Насыщенность цвета и блеск зависят в том числе от пропитки.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://www.facfox3d.com/uploads/201924074/fullcolor-sandstone-3d-printing18025297976.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Фигурка кота · мелкая цветная фактура">
+          <img src="https://www.facfox3d.com/uploads/201924074/fullcolor-sandstone-3d-printing18025297976.jpg" alt="Фигурка кота · мелкая цветная фактура" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Фигурка кота · мелкая цветная фактура</span><a class="source" href="https://www.facfox3d.com/3d-printing-service/colorjet-3d-printing-service/fullcolor-sandstone-3d-printing.html" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.facfox3d.com/uploads/24074/3d-printed-sandstone-jeep-model7ccc8.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Модель автомобиля · цвет и мелкие грани">
+          <img src="https://www.facfox3d.com/uploads/24074/3d-printed-sandstone-jeep-model7ccc8.jpg" alt="Модель автомобиля · цвет и мелкие грани" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Модель автомобиля · цвет и мелкие грани</span><a class="source" href="https://www.facfox3d.com/3d-printing-service/colorjet-3d-printing-service/3d-printed-sandstone-jeep-model.html" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://cdn.prod.website-files.com/6729cd7978df24311e59d5bf/6729cd7978df24311e59d8ae_image%2057.png" target="_blank" rel="noopener" aria-label="Увеличить фото. Архитектурный макет · окрашенный порошок">
+          <img src="https://cdn.prod.website-files.com/6729cd7978df24311e59d5bf/6729cd7978df24311e59d8ae_image%2057.png" alt="Архитектурный макет · окрашенный порошок" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Архитектурный макет · окрашенный порошок</span><a class="source" href="https://www.proto21.ae/sandstone" target="_blank" rel="noopener">Proto21</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://img.facfox.com/imgs/2023/03/10/6869404718a85fab.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Два бюста · прямая пара PolyJet и CJP">
+          <img src="https://img.facfox.com/imgs/2023/03/10/6869404718a85fab.jpg" alt="Два бюста · прямая пара PolyJet и CJP" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Два бюста · прямая пара PolyJet и CJP</span><a class="source" href="https://facfox.com/docs/kb/facfoxs-fullcolor-3d-printing-polyjet-resin-vs-binder-jet-sandstone" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <section id="metal" aria-labelledby="heading-metal">
+      <div class="section-heading"><h2 id="heading-metal">Порошковые металлы</h2><span class="tech">DMLS · пример лазерной печати металлом</span></div>
+      <p class="note">В прайсе технология не указана. Здесь показан DMLS-алюминий и примеры финиша. Обработка заметно меняет блеск и рельеф.</p>
+    <div class="gallery">
+      <figure>
+        <a class="photo" href="https://www.facfox3d.com/uploads/202324074/3d-print-aluminum-ra-3-2-raw-finishing97e56d16-2ffd-42ce-9e2c-93c78b2b6745.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Алюминий · образец поверхности">
+          <img src="https://www.facfox3d.com/uploads/202324074/3d-print-aluminum-ra-3-2-raw-finishing97e56d16-2ffd-42ce-9e2c-93c78b2b6745.jpg" alt="Алюминий · образец поверхности" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Алюминий · образец поверхности</span><a class="source" href="https://www.facfox3d.com/3d-printing-service/dmls-3d-printing-service/3d-print-aluminum-ra-3-2-raw-finishing.html" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://images.prismic.io/xometry-marketing/5b4ed60e-3b18-4208-85ce-8cd82835aaa7_dmls-aluminum.jpg?auto=format%2Ccompress&amp;fit=max&amp;h=492&amp;rect=0%2C0%2C1468%2C1468&amp;w=492" target="_blank" rel="noopener" aria-label="Увеличить фото. Алюминиевый образец · отверстия и грани">
+          <img src="https://images.prismic.io/xometry-marketing/5b4ed60e-3b18-4208-85ce-8cd82835aaa7_dmls-aluminum.jpg?auto=format%2Ccompress&amp;fit=max&amp;h=492&amp;rect=0%2C0%2C1468%2C1468&amp;w=492" alt="Алюминиевый образец · отверстия и грани" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Алюминиевый образец · отверстия и грани</span><a class="source" href="https://www.xometry.com/capabilities/3d-printing-service/direct-metal-laser-sintering/" target="_blank" rel="noopener">Xometry</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://img.facfox.com/imgs/2023/03/30/f053c5c1b9a3be87.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Образцы с разной обработкой поверхности">
+          <img src="https://img.facfox.com/imgs/2023/03/30/f053c5c1b9a3be87.jpg" alt="Образцы с разной обработкой поверхности" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Образцы с разной обработкой поверхности</span><a class="source" href="https://facfox.com/docs/kb/5-common-surface-finishing-effects-of-dmls-3d-prints" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+      <figure>
+        <a class="photo" href="https://www.facfox3d.com/uploads/202324074/3d-print-aluminum-brushing-finishingdbbe2d58-75cb-40ed-ad46-5513c63dac14.jpg" target="_blank" rel="noopener" aria-label="Увеличить фото. Алюминий после обработки щёткой">
+          <img src="https://www.facfox3d.com/uploads/202324074/3d-print-aluminum-brushing-finishingdbbe2d58-75cb-40ed-ad46-5513c63dac14.jpg" alt="Алюминий после обработки щёткой" loading="lazy" decoding="async">
+        </a>
+        <figcaption><span>Алюминий после обработки щёткой</span><a class="source" href="https://www.facfox3d.com/3d-printing-service/dmls-3d-printing-service/3d-print-aluminum-brushing-finishing.html" target="_blank" rel="noopener">FacFox</a></figcaption>
+      </figure>
+    </div>
+    </section>
+
+    <footer>
+      <p>Фотографии показывают образцы разных производителей. Для заказа сравни их с фотографией образца выбранной мастерской в нужном цвете и с нужной обработкой.</p>
+      <p>Фото загружаются с сайтов источников. Если изображение недоступно, открой ссылку под ним.</p>
+      <a href="#top">Наверх</a>
+    </footer>
+  </main>
+
+  <dialog id="viewer" aria-label="Просмотр фотографии">
+    <div class="viewer-actions">
+      <button id="previous" type="button">Предыдущее</button>
+      <button id="next" type="button">Следующее</button>
+      <button id="close" type="button" autofocus>Закрыть</button>
+    </div>
+    <img id="large-photo" alt="">
+    <div class="viewer-caption">
+      <span id="caption"></span>
+      <a id="origin" target="_blank" rel="noopener">Источник</a>
+    </div>
+  </dialog>
+  <script>
+    const photos = Array.from(document.querySelectorAll(".photo"));
+    const viewer = document.querySelector("#viewer");
+    const largePhoto = document.querySelector("#large-photo");
+    const caption = document.querySelector("#caption");
+    const origin = document.querySelector("#origin");
+    let current = 0;
+
+    function showPhoto(index) {
+      current = (index + photos.length) % photos.length;
+      const photo = photos[current];
+      const label = photo.querySelector("img").alt;
+      const source = photo.closest("figure").querySelector(".source");
+      largePhoto.src = photo.href;
+      largePhoto.alt = label;
+      caption.textContent = label;
+      origin.href = source.href;
+      origin.textContent = source.textContent;
+    }
+
+    if (typeof viewer.showModal === "function") {
+      photos.forEach((photo, index) => {
+        photo.addEventListener("click", (event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          showPhoto(index);
+          viewer.showModal();
+        });
+      });
+      document.querySelector("#previous").addEventListener("click", () => showPhoto(current - 1));
+      document.querySelector("#next").addEventListener("click", () => showPhoto(current + 1));
+      document.querySelector("#close").addEventListener("click", () => viewer.close());
+      viewer.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") showPhoto(current - 1);
+        if (event.key === "ArrowRight") showPhoto(current + 1);
+      });
+      viewer.addEventListener("click", (event) => {
+        if (event.target === viewer) viewer.close();
+      });
+    }
+  </script>
+</body>
+</html>
